@@ -32,8 +32,50 @@
 
 #include "hw_monitoring.h"
 #include "mock_cap.h"
+#include "mock_iordt.h"
 #include "mock_perf_monitoring.h"
 #include "test.h"
+
+/* what a channel case changes in the group's shared fixture: kept by the case
+ * and put back by its teardown, so that the cases after it start from the
+ * fixture as wrap_init_mon() made it
+ */
+#define SAVED_CORES 64
+static struct {
+        unsigned numa[SAVED_CORES];
+        int iordt;
+        int iordt_on;
+} saved;
+
+static void
+save_channel_fixture(const struct test_data *data)
+{
+        unsigned i;
+
+        assert_true(data->cpu->num_cores <= SAVED_CORES);
+        for (i = 0; i < data->cpu->num_cores; ++i)
+                saved.numa[i] = data->cpu->cores[i].numa;
+        saved.iordt = data->cap_mon->iordt;
+        saved.iordt_on = data->cap_mon->iordt_on;
+}
+
+static void
+restore_channel_fixture(struct test_data *data)
+{
+        unsigned i;
+
+        for (i = 0; i < data->cpu->num_cores; ++i)
+                data->cpu->cores[i].numa = saved.numa[i];
+        data->cap_mon->iordt = saved.iordt;
+        data->cap_mon->iordt_on = saved.iordt_on;
+}
+
+static int
+teardown_channel_fixture(void **state)
+{
+        restore_channel_fixture((struct test_data *)*state);
+        return 0;
+}
 
 static int
 wrap_init_mon(void **state)
@@ -211,6 +253,70 @@ test_hw_alloc_assoc_unused_not_found(void **state)
         assert_int_equal(ret, PQOS_RETVAL_ERROR);
 }
 
+/*
+ * A channel whose NUMA node has no online core has no known socket: its RMID
+ * stays marked as used, and the allocation for the cluster still succeeds.
+ */
+static void
+test_hw_alloc_assoc_unused_channel_offline(void **state)
+{
+        struct test_data *data = (struct test_data *)*state;
+        struct pqos_mon_poll_ctx ctx;
+        struct pqos_mon_options opt;
+        unsigned i;
+        int ret;
+
+        memset(&opt, 0, sizeof(opt));
+        save_channel_fixture(data);
+
+        /* every online core is on NUMA 0 */
+        for (i = 0; i < data->cpu->num_cores; ++i)
+                data->cpu->cores[i].numa = 0;
+        data->cap_mon->iordt = 1;
+        data->cap_mon->iordt_on = 1;
+
+        will_return_maybe(__wrap__pqos_get_cap, data->cap);
+        will_return_maybe(__wrap__pqos_get_cpu, data->cpu);
+        will_return_maybe(__wrap__pqos_get_dev, data->dev);
+
+        /* cluster 0 cores use RMIDs 0-3 */
+        will_return_count(hw_mon_assoc_read, PQOS_RETVAL_OK, 4);
+
+        /* channel 0x201: NUMA 1, no online core, holds RMID 4 */
+        expect_value(__wrap_iordt_get_numa, channel_id, 0x201);
+        will_return(__wrap_iordt_get_numa, PQOS_RETVAL_OK);
+        will_return(__wrap_iordt_get_numa, 1);
+        expect_value(__wrap_iordt_mon_assoc_read, channel_id, 0x201);
+        will_return(__wrap_iordt_mon_assoc_read, PQOS_RETVAL_OK);
+        will_return(__wrap_iordt_mon_assoc_read, 4);
+
+        /* channel 0x203: NUMA 0, socket 0, holds RMID 5 */
+        expect_value(__wrap_iordt_get_numa, channel_id, 0x203);
+        will_return(__wrap_iordt_get_numa, PQOS_RETVAL_OK);
+        will_return(__wrap_iordt_get_numa, 0);
+        expect_value(__wrap_iordt_mon_assoc_read, channel_id, 0x203);
+        will_return(__wrap_iordt_mon_assoc_read, PQOS_RETVAL_OK);
+        will_return(__wrap_iordt_mon_assoc_read, 5);
+
+        ctx.lcore = 1;
+        ctx.cluster = 0;
+
+        ret = hw_mon_assoc_unused(&ctx, PQOS_MON_EVENT_TMEM_BW, 1, UINT32_MAX,
+                                  &opt);
+        assert_int_equal(ret, PQOS_RETVAL_OK);
+        assert_int_equal(ctx.rmid, 6);
+}
+
+/* the first case again, after a channel case: it passes only where that case
+ * put I/O RDT and the cores' nodes back, since with I/O RDT on the walk would
+ * reach the channel mocks, which have nothing queued for it
+ */
+static void
+test_hw_alloc_assoc_unused_after_a_channel_case(void **state)
+{
+        test_hw_alloc_assoc_unused(state);
+}
+
 int
 main(void)
 {
@@ -221,6 +327,10 @@ main(void)
             cmocka_unit_test(test_hw_alloc_assoc_unused_invalid_cluster),
             cmocka_unit_test(test_hw_alloc_assoc_unused_range),
             cmocka_unit_test(test_hw_alloc_assoc_unused_not_found),
+            cmocka_unit_test_teardown(
+                test_hw_alloc_assoc_unused_channel_offline,
+                teardown_channel_fixture),
+            cmocka_unit_test(test_hw_alloc_assoc_unused_after_a_channel_case),
         };
 
         result += cmocka_run_group_tests(tests, wrap_init_mon, wrap_fini_mon);

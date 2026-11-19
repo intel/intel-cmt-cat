@@ -225,6 +225,9 @@ rmid_get_event_max(const struct pqos_cap *cap,
  *
  * @return Operational status
  * @retval PQOS_RETVAL_OK success
+ * @retval PQOS_RETVAL_RESOURCE no core of \a numa in the discovered
+ *         topology (offline, or not accessible to the process), so its
+ *         socket is not known
  */
 static int
 get_socket(const struct pqos_cpuinfo *cpu, unsigned numa, unsigned *socket)
@@ -240,7 +243,7 @@ get_socket(const struct pqos_cpuinfo *cpu, unsigned numa, unsigned *socket)
                 }
         }
 
-        return PQOS_RETVAL_ERROR;
+        return PQOS_RETVAL_RESOURCE;
 }
 
 int
@@ -323,6 +326,12 @@ hw_mon_assoc_unused(struct pqos_mon_poll_ctx *ctx,
                                         continue;
                         } else if (ret != PQOS_RETVAL_RESOURCE)
                                 goto rmid_alloc_error;
+                        /*
+                         * A channel whose node has no core in the topology
+                         * (or whose node is unknown) cannot be placed on a
+                         * socket: keep its RMID marked as used, as the RMID
+                         * may belong to this cluster.
+                         */
 
                         ret = iordt_mon_assoc_read(channel->channel_id, &rmid);
                         if (ret != PQOS_RETVAL_OK)
@@ -943,7 +952,9 @@ hw_mon_start_channels(const unsigned num_channels,
         const struct pqos_cap *cap = _pqos_get_cap();
         const struct pqos_cpuinfo *cpu = _pqos_get_cpu();
         struct pqos_mon_poll_ctx *ctxs = NULL;
+        unsigned *sockets = NULL;
         unsigned num_ctx = 0;
+        unsigned num_assoc = 0;
         int enabled;
         int supported;
         enum pqos_mon_event req_events;
@@ -1011,9 +1022,41 @@ hw_mon_start_channels(const unsigned num_channels,
                 }
         }
 
-        ctxs = (struct pqos_mon_poll_ctx *)calloc(num_channels, sizeof(*ctxs));
-        if (ctxs == NULL)
+        /*
+         * Find the socket of every channel before any association is
+         * changed. A channel on a NUMA node without a known CPU cannot be
+         * monitored, and refusing it here leaves the other channels alone.
+         */
+        sockets = (unsigned *)calloc(num_channels, sizeof(*sockets));
+        if (sockets == NULL)
                 return PQOS_RETVAL_RESOURCE;
+
+        for (i = 0; i < num_channels; ++i) {
+                unsigned numa;
+
+                ret = iordt_get_numa(dev, channels[i], &numa);
+                if (ret != PQOS_RETVAL_OK) {
+                        free(sockets);
+                        return ret;
+                }
+
+                ret = get_socket(cpu, numa, &sockets[i]);
+                if (ret == PQOS_RETVAL_RESOURCE)
+                        LOG_ERROR("Channel %016llx is on NUMA node %u, which "
+                                  "has no CPU in the discovered topology "
+                                  "(offline or not accessible)\n",
+                                  (pqos_channel_t)channels[i], numa);
+                if (ret != PQOS_RETVAL_OK) {
+                        free(sockets);
+                        return ret;
+                }
+        }
+
+        ctxs = (struct pqos_mon_poll_ctx *)calloc(num_channels, sizeof(*ctxs));
+        if (ctxs == NULL) {
+                free(sockets);
+                return PQOS_RETVAL_RESOURCE;
+        }
 
         for (i = 0; i < num_channels; ++i) {
                 const pqos_channel_t channel_id = channels[i];
@@ -1021,7 +1064,6 @@ hw_mon_start_channels(const unsigned num_channels,
                     pqos_devinfo_get_channel(dev, channel_id);
                 struct pqos_mon_poll_ctx *ctx = NULL;
                 const struct pqos_capability *item = NULL;
-                unsigned numa;
                 unsigned socket;
                 unsigned c;
 
@@ -1030,15 +1072,7 @@ hw_mon_start_channels(const unsigned num_channels,
                         goto hw_mon_start_channels_exit;
                 }
 
-                /* Device assigned to numa */
-                ret = iordt_get_numa(dev, channel_id, &numa);
-                if (ret != PQOS_RETVAL_OK)
-                        goto hw_mon_start_channels_exit;
-
-                /* Obtain socket number */
-                ret = get_socket(cpu, numa, &socket);
-                if (ret != PQOS_RETVAL_OK)
-                        goto hw_mon_start_channels_exit;
+                socket = sockets[i];
 
                 ret = pqos_cap_get_type(cap, PQOS_CAP_TYPE_MON, &item);
                 if (ret != PQOS_RETVAL_OK)
@@ -1058,6 +1092,7 @@ hw_mon_start_channels(const unsigned num_channels,
                         ret = iordt_mon_assoc_write(channel_id, ctx->rmid);
                         if (ret != PQOS_RETVAL_OK)
                                 goto hw_mon_start_channels_exit;
+                        num_assoc = i + 1;
                         continue;
                 }
 
@@ -1076,6 +1111,7 @@ hw_mon_start_channels(const unsigned num_channels,
                 ret = iordt_mon_assoc_write(channel_id, ctx->rmid);
                 if (ret != PQOS_RETVAL_OK)
                         goto hw_mon_start_channels_exit;
+                num_assoc = i + 1;
         }
 
         /* shrink memory used by ctx */
@@ -1115,17 +1151,22 @@ hw_mon_start_channels(const unsigned num_channels,
 hw_mon_start_channels_exit:
         if (ret != PQOS_RETVAL_OK) {
                 if (ctxs != NULL) {
-                        /* Assign channels back to RMID0 */
-                        for (i = 0; i < num_channels; ++i) {
+                        /* Assign the associated channels back to RMID0 */
+                        for (i = 0; i < num_assoc; ++i) {
                                 const pqos_channel_t channel_id = channels[i];
 
-                                iordt_mon_assoc_write(channel_id, RMID0);
+                                if (iordt_mon_assoc_write(channel_id, RMID0) !=
+                                    PQOS_RETVAL_OK)
+                                        LOG_WARN("Channel %016llx could not "
+                                                 "be reset to RMID0\n",
+                                                 (pqos_channel_t)channel_id);
                         }
                         free(ctxs);
                 }
                 if (group->channels != NULL)
                         free(group->channels);
         }
+        free(sockets);
 
         return ret;
 }
