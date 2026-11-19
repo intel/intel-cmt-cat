@@ -203,6 +203,8 @@ init_card_at(struct fixture *f,
         struct acpi_table_erdt_card *card =
             (void *)((uint8_t *)dev + dev->length);
 
+        /* the length of the CBM of the registers, as a platform gives it */
+        dev->number_of_io_l3_ways = 8;
         card->type = ACPI_ERDT_STRUCT_CARD_TYPE;
         card->length = sizeof(*card);
         card->register_indexing_function_version = 1;
@@ -458,6 +460,67 @@ test_a_misaligned_cat_offset_does_not_fit(void **state __attribute__((unused)))
         init_card(&f, 512);
         assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_OK);
 }
+/**
+ * @brief Gives the fixture's device domain a CARD and a count of I/O L3 ways
+ *
+ * @param [in,out] f the fixture init() wrote
+ * @param [in] ways the RMDD's Number of IO L3 ways
+ */
+static void
+init_card_ways(struct fixture *f, const uint8_t ways)
+{
+        struct acpi_table_erdt *t = f->table.erdt;
+        struct acpi_table_erdt_rmdd *cpu = (void *)t->erdt_sub_structures;
+        struct acpi_table_erdt_rmdd *dev =
+            (void *)((uint8_t *)cpu + cpu->length);
+
+        init_card(f, 512);
+        dev->number_of_io_l3_ways = ways;
+}
+/* the CBM of an I/O L3 CAT register is 32 bits, and its length the device
+ * domain's Number of IO L3 ways: none, or more than the field holds, is a
+ * mask the register cannot take, and the table is refused
+ */
+static void
+test_a_ways_count_the_cbm_cannot_hold_does_not_fit(void **state
+                                                   __attribute__((unused)))
+{
+        const uint8_t refused[] = {0, 33, 64, 104, 128, 255};
+        const uint8_t accepted[] = {1, 8, 32};
+        struct fixture f;
+
+        for (unsigned i = 0; i < DIM(refused); i++) {
+                init(&f);
+                init_card_ways(&f, refused[i]);
+                assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_ERROR);
+        }
+        for (unsigned i = 0; i < DIM(accepted); i++) {
+                init(&f);
+                init_card_ways(&f, accepted[i]);
+                assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_OK);
+        }
+}
+/* a domain enumerated for monitoring alone has no CAT registers and so no
+ * mask to describe: its count of ways is not looked at
+ */
+static void
+test_a_ways_count_without_a_card_is_not_looked_at(void **state
+                                                  __attribute__((unused)))
+{
+        struct acpi_table_erdt *t;
+        struct acpi_table_erdt_rmdd *cpu, *dev;
+        struct fixture f;
+
+        init(&f);
+        /* a count no register could take, given on purpose: the domain has no
+         * CARD, so the table still fits
+         */
+        t = f.table.erdt;
+        cpu = (void *)t->erdt_sub_structures;
+        dev = (void *)((uint8_t *)cpu + cpu->length);
+        dev->number_of_io_l3_ways = 255;
+        assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_OK);
+}
 /* a platform without ERDT, which pqos_init() takes for a feature not there:
  * nothing is said at the default verbosity
  */
@@ -576,6 +639,9 @@ main(void)
             cmocka_unit_test(test_a_max_clos_past_the_mba_bank_does_not_fit),
             cmocka_unit_test(test_a_max_clos_past_the_cat_page_does_not_fit),
             cmocka_unit_test(test_a_misaligned_cat_offset_does_not_fit),
+            cmocka_unit_test(
+                test_a_ways_count_the_cbm_cannot_hold_does_not_fit),
+            cmocka_unit_test(test_a_ways_count_without_a_card_is_not_looked_at),
             cmocka_unit_test(test_no_table_is_said_nothing_of),
             cmocka_unit_test(test_an_unreadable_table_is_said),
             cmocka_unit_test(test_a_table_that_cannot_be_looked_up_is_said),

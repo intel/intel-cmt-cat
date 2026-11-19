@@ -67,6 +67,12 @@
  */
 #define EXAMPLE_NUM_CLASSES 2
 
+/* the widest capacity bitmask an allocation example uses: CPUID gives the L3
+ * CBM's length in 5 bits, at most 32, and the I/O L3 CBM register field over
+ * MMIO is 32 bits wide, so a wider count has no example the library accepts
+ */
+#define EXAMPLE_MAX_WAYS 32
+
 struct pci_dev {
         uint16_t segment; /**< PCI segment */
         uint16_t bdf;     /**< Bus Device Function */
@@ -1809,6 +1815,13 @@ print_alloc_ways_example(unsigned num_classes,
          */
         if (num_classes < EXAMPLE_NUM_CLASSES ||
             num_ways < EXAMPLE_NUM_CLASSES * min_cbm_bits)
+                return;
+
+        /* the two masks together take num_ways bits, and no interface takes
+         * a mask wider than EXAMPLE_MAX_WAYS: past it the command would be
+         * refused, as a mask the platform does not have
+         */
+        if (num_ways > EXAMPLE_MAX_WAYS)
                 return;
 
         first_ways = num_ways / EXAMPLE_NUM_CLASSES;

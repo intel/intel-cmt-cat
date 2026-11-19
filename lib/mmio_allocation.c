@@ -906,10 +906,9 @@ mmio_l3ca_set(const unsigned l3cat_id,
                  * the ERDT specification gives it: a mask past it, such as the
                  * 0xfffff firmware leaves on some boards, is not one
                  */
-                io_l3_ways_mask =
-                    (1ULL << get_mmio_dev_agent_by_domain(erdt, ca[i].domain_id)
-                                 ->rmdd.num_io_l3_ways) -
-                    1ULL;
+                io_l3_ways_mask = iol3_ways_mask(
+                    get_mmio_dev_agent_by_domain(erdt, ca[i].domain_id)
+                        ->rmdd.num_io_l3_ways);
                 if (ca[i].u.ways_mask > io_l3_ways_mask) {
                         LOG_ERROR("L3 CAT CLOS%u Requested Cache Ways "
                                   "%#" PRIx64 ". But available Cache Ways "
@@ -1084,9 +1083,8 @@ mmio_alloc_reset_cat(void)
                                 ->dev_agents[domain]
                                 .card,
                             i,
-                            (1ULL
-                             << erdt->dev_agents[domain].rmdd.num_io_l3_ways) -
-                                1ULL);
+                            iol3_ways_mask(
+                                erdt->dev_agents[domain].rmdd.num_io_l3_ways));
 
                         if (ret != PQOS_RETVAL_OK)
                                 return ret;

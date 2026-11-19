@@ -405,6 +405,95 @@ test_cap_print_io_dev_mmio_classes(void **state)
                          1);
 }
 
+/**
+ * @brief Prints the I/O device of an MMIO device domain with the given count
+ *        of cache ways
+ *
+ * @param [in] ways the domain's I/O L3 ways
+ *
+ * @return what cap_print_io_dev() returned
+ */
+static int
+print_io_dev_with_ways(const unsigned ways)
+{
+        struct pqos_device_agent_info dev_agent = {
+            .rmdd = {.domain_id = 0x10, .num_io_l3_ways = ways}};
+        struct pqos_erdt_info erdt = {
+            .max_clos = 15, .num_dev_agents = 1, .dev_agents = &dev_agent};
+        struct pqos_sysconfig sys = {
+            .cap = &test_caps.cap, .dev = &test_devinfo, .erdt = &erdt};
+        int ret = PQOS_RETVAL_RESOURCE;
+
+        will_return(__wrap_pqos_inter_get, PQOS_RETVAL_OK);
+        will_return(__wrap_pqos_inter_get, PQOS_INTER_MMIO);
+
+        expect_value(__wrap_pqos_io_devs_get, segment, 0);
+        expect_value(__wrap_pqos_io_devs_get, bdf, 0x0d00);
+        will_return(__wrap_pqos_io_devs_get, PQOS_RETVAL_OK);
+        will_return(__wrap_pqos_io_devs_get, &test_pci_with_channels);
+
+        select_io_dev("0000:0d:00.0");
+        run_function(cap_print_io_dev, ret, &sys);
+
+        return ret;
+}
+
+/* a count of ways past the widest mask an interface takes prints no example,
+ * since no command could apply it. The platform's count is still said
+ */
+static void
+test_cap_print_io_dev_mmio_huge_ways_no_example(void **state)
+{
+        UNUSED_ARG(state);
+
+        assert_int_equal(print_io_dev_with_ways(203), PQOS_RETVAL_OK);
+        assert_int_equal(output_has_text("Available Cache Ways: 203"), 1);
+        assert_int_equal(output_has_text("For example"), 0);
+}
+
+/* the first count past the widest mask, 32 bits */
+static void
+test_cap_print_io_dev_mmio_33_ways_no_example(void **state)
+{
+        UNUSED_ARG(state);
+
+        assert_int_equal(print_io_dev_with_ways(33), PQOS_RETVAL_OK);
+        assert_int_equal(output_has_text("Available Cache Ways: 33"), 1);
+        assert_int_equal(output_has_text("For example"), 0);
+}
+
+/* 64 ways would fit the example's two masks together, but the second would
+ * be wider than any mask an interface takes, so no example is given
+ */
+static void
+test_cap_print_io_dev_mmio_64_ways_no_example(void **state)
+{
+        UNUSED_ARG(state);
+
+        assert_int_equal(print_io_dev_with_ways(64), PQOS_RETVAL_OK);
+        assert_int_equal(output_has_text("Available Cache Ways: 64"), 1);
+        assert_int_equal(output_has_text("For example"), 0);
+}
+
+/* the widest count with an example: each class takes half, and both masks
+ * are ones the interfaces take
+ */
+static void
+test_cap_print_io_dev_mmio_32_ways_example(void **state)
+{
+        UNUSED_ARG(state);
+
+        assert_int_equal(print_io_dev_with_ways(32), PQOS_RETVAL_OK);
+        assert_int_equal(output_has_text("Available Cache Ways: 32"), 1);
+        assert_int_equal(output_has_text("set CLOS 15 to the first 16 L3 cache "
+                                         "ways and CLOS 14 to the next 16 L3 "
+                                         "cache ways in Device Domain 0x10"),
+                         1);
+        assert_int_equal(output_has_text("llc:15=0xffff;"
+                                         "llc:14=0xffff0000;"),
+                         1);
+}
+
 /* Max CLOS 0 is one class, CLOS0: a range of one, and no example, which needs
  * two classes
  */
@@ -1107,6 +1196,10 @@ main(void)
             cmocka_unit_test(test_cap_print_io_dev_with_channels),
             cmocka_unit_test(test_cap_print_io_dev_mmio_classes),
             cmocka_unit_test(test_cap_print_io_dev_mmio_one_class),
+            cmocka_unit_test(test_cap_print_io_dev_mmio_huge_ways_no_example),
+            cmocka_unit_test(test_cap_print_io_dev_mmio_33_ways_no_example),
+            cmocka_unit_test(test_cap_print_io_dev_mmio_64_ways_no_example),
+            cmocka_unit_test(test_cap_print_io_dev_mmio_32_ways_example),
             cmocka_unit_test(test_cap_print_topology_counts_the_classes)};
 
         /* a group of its own: these are about the memory region report rather

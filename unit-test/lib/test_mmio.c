@@ -2150,6 +2150,68 @@ test_iol3_accessors_refuse_class_past_page(void **state __attribute__((unused)))
         assert_int_equal(__real_get_iol3_cbm_clos_v1(&card, 0, 0, &value),
                          PQOS_RETVAL_ERROR);
 }
+/* the mask of every way is held to the 32 bits of the field: a count past it
+ * is the field's width, whether or not the shift would be defined (64 or more
+ * is undefined), and none is none
+ */
+static void
+test_iol3_ways_mask_is_held_to_the_field(void **state __attribute__((unused)))
+{
+        assert_int_equal(iol3_ways_mask(0), 0);
+        assert_int_equal(iol3_ways_mask(1), 0x1);
+        assert_int_equal(iol3_ways_mask(8), 0xff);
+        assert_int_equal(iol3_ways_mask(31), 0x7fffffff);
+        assert_int_equal(iol3_ways_mask(32), 0xffffffff);
+        assert_int_equal(iol3_ways_mask(33), 0xffffffff);
+        assert_int_equal(iol3_ways_mask(64), 0xffffffff);
+        assert_int_equal(iol3_ways_mask(255), 0xffffffff);
+}
+
+/* a count of ways that no table the interface starts on holds does not wrap
+ * the mask a request is checked against, nor the one a reset writes
+ */
+static void
+test_a_huge_ways_count_does_not_wrap_the_masks(void **state
+                                               __attribute__((unused)))
+{
+        struct pqos_device_agent_info dev_agent = {0};
+        struct pqos_erdt_info erdt = {0};
+        struct pqos_l3ca ca = {0};
+
+        dev_agent.rmdd.domain_id = 0x10;
+        dev_agent.rmdd.num_io_l3_ways = 255;
+        dev_agent.card.reg_base_addr = 0xf0000000;
+        dev_agent.card.reg_block_size = 1;
+        erdt.num_dev_agents = 1;
+        erdt.dev_agents = &dev_agent;
+        erdt.max_clos = 0;
+
+        ca.domain_id = 0x10;
+        ca.class_id = 0;
+        ca.u.ways_mask = 0xf;
+
+        /* 255 wrapped to a shift of 63 and took 0xf for a legal mask; held to
+         * the field it is checked against 32 ways, and 33 bits are past it
+         */
+        will_return(__wrap__pqos_get_erdt, &erdt);
+        expect_value(__wrap_set_iol3_cbm_clos_v1, card, &dev_agent.card);
+        expect_value(__wrap_set_iol3_cbm_clos_v1, clos_number, 0);
+        expect_value(__wrap_set_iol3_cbm_clos_v1, value, 0xf);
+        will_return(__wrap_set_iol3_cbm_clos_v1, PQOS_RETVAL_OK);
+        assert_int_equal(mmio_l3ca_set(0, 1, &ca), PQOS_RETVAL_OK);
+
+        ca.u.ways_mask = 1ULL << 32;
+        will_return(__wrap__pqos_get_erdt, &erdt);
+        assert_int_equal(mmio_l3ca_set(0, 1, &ca), PQOS_RETVAL_PARAM);
+
+        /* and a reset writes the 32 ways, not the wrapped count's */
+        will_return(__wrap__pqos_get_erdt, &erdt);
+        expect_value(__wrap_set_iol3_cbm_clos_v1, card, &dev_agent.card);
+        expect_value(__wrap_set_iol3_cbm_clos_v1, clos_number, 0);
+        expect_value(__wrap_set_iol3_cbm_clos_v1, value, 0xffffffff);
+        will_return(__wrap_set_iol3_cbm_clos_v1, PQOS_RETVAL_OK);
+        assert_int_equal(mmio_alloc_reset_cat(), PQOS_RETVAL_OK);
+}
 
 /* a register is accessed as a 64-bit word, so an address that is not a
  * multiple of its size is no register, wherever it lies in the page: the
@@ -2852,6 +2914,8 @@ main(void)
             cmocka_unit_test(test_mba_accessors_refuse_class_past_bank),
             cmocka_unit_test(test_mba_accessor_writes_the_last_class_of_a_bank),
             cmocka_unit_test(test_iol3_accessors_refuse_class_past_page),
+            cmocka_unit_test(test_iol3_ways_mask_is_held_to_the_field),
+            cmocka_unit_test(test_a_huge_ways_count_does_not_wrap_the_masks),
             cmocka_unit_test(test_iol3_misaligned_offset_is_refused),
             cmocka_unit_test(
                 test_iol3_accessors_use_a_register_in_an_unaligned_mapping),

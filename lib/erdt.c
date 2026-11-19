@@ -1163,6 +1163,19 @@ erdt_classes_fit(const struct pqos_erdt_info *erdt)
                         return PQOS_RETVAL_ERROR;
                 }
 
+                /* the CBM is the field of 32 bits of the register, whose length
+                 * is this number of ways: none, or more than the field holds,
+                 * is a mask the register cannot take
+                 */
+                if (agent->rmdd.num_io_l3_ways == 0 ||
+                    agent->rmdd.num_io_l3_ways > IOL3_CBM_MAX_WAYS) {
+                        LOG_ERROR("ERDT Number of IO L3 ways %u of Domain ID "
+                                  "0x%x is not 1 to %u\n",
+                                  agent->rmdd.num_io_l3_ways,
+                                  agent->rmdd.domain_id, IOL3_CBM_MAX_WAYS);
+                        return PQOS_RETVAL_ERROR;
+                }
+
                 if (!iol3_clos_in_block(&agent->card, erdt->max_clos)) {
                         LOG_ERROR("ERDT Max CLOS %u does not fit the I/O L3 "
                                   "CAT registers of Domain ID 0x%x\n",

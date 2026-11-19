@@ -361,7 +361,10 @@ PQOS_LOCAL unsigned erdt_num_clos(const struct pqos_erdt_info *erdt);
  * register there: a bank of an MBA block holds 64 classes, and the I/O L3 CAT
  * registers of a CARD page start at its CAT Register Offset, at a register
  * base plus offset that is a multiple of the register's 8 bytes. A field at
- * the type's maximum describes no countable number of classes at all. The parse
+ * the type's maximum describes no countable number of classes at all. A
+ * device agent that has I/O L3 CAT registers (a CARD with a register base
+ * address and block size) is to have 1 to 32 I/O L3 ways, the length of the
+ * CBM field of the register; an agent without them is not looked at. The parse
  * does not refuse such a table, as the other interfaces read it for the
  * domains alone; the MMIO interface refuses to start on it.
  *
@@ -370,7 +373,8 @@ PQOS_LOCAL unsigned erdt_num_clos(const struct pqos_erdt_info *erdt);
  * @return Operation status
  * @retval PQOS_RETVAL_OK every class has its register
  * @retval PQOS_RETVAL_ERROR a class does not, the field cannot be counted, or
- *         the I/O L3 CAT registers of a CARD are not aligned
+ *         the I/O L3 CAT registers of a CARD are not aligned, or the count
+ *         of I/O L3 ways is not 1 to 32
  */
 PQOS_LOCAL int erdt_classes_fit(const struct pqos_erdt_info *erdt);
 

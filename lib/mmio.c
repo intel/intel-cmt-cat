@@ -80,6 +80,15 @@ mba_clos_in_block(const struct pqos_erdt_marc *marc,
         return offset + BYTES_PER_CLOS_ENTRY <= size;
 }
 
+uint64_t
+iol3_ways_mask(const unsigned int num_ways)
+{
+        if (num_ways >= IOL3_CBM_MAX_WAYS)
+                return (1ULL << IOL3_CBM_MAX_WAYS) - 1ULL;
+
+        return (1ULL << num_ways) - 1ULL;
+}
+
 int
 iol3_cat_aligned(const struct pqos_erdt_card *card)
 {

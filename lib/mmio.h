@@ -104,6 +104,8 @@ extern "C" {
 #define IOL3_CBM_MASK       0xffffffff00000000ULL
 #define IOL3_CBM_RESET_MASK ~IOL3_CBM_MASK
 #define IOL3_CBM_SHIFT      0x20
+/* the CBM field holds 32 ways at most */
+#define IOL3_CBM_MAX_WAYS 32
 /* First CAT Register Block of MMIO registers for CLOS */
 #define REG_BLOCK_SIZE_ZERO 0
 
@@ -240,6 +242,19 @@ PQOS_LOCAL int iol3_cat_aligned(const struct pqos_erdt_card *card);
  */
 int iol3_clos_in_block(const struct pqos_erdt_card *card,
                        unsigned int clos_number);
+
+/**
+ * @brief The mask of every way of an I/O L3 CAT register's CBM
+ *
+ * The CBM field is 32 bits, so a count of ways past 32 cannot be described and
+ * is held to the field. Separately, a shift of a 64-bit value by 64 or more is
+ * undefined, which a count read from a table byte can reach.
+ *
+ * @param [in] num_ways the RMDD's Number of IO L3 ways
+ *
+ * @return the mask of the ways, 0 for no ways
+ */
+PQOS_LOCAL uint64_t iol3_ways_mask(unsigned int num_ways);
 
 /**
  * @brief Get MBA optimal bandwidth value for a particular CLOS for a region
