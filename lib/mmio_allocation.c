@@ -410,15 +410,25 @@ log_clos_past_mba_block(const struct pqos_cpu_agent_info *agent,
 }
 
 /**
- * @brief Says that a class's I/O L3 CAT register lies past its domain's page
+ * @brief Says why a class's I/O L3 CAT register cannot be used: the registers
+ *        are not aligned, or the class lies past its domain's page
  *
  * @param [in] agent the device agent whose CARD describes the block
  * @param [in] clos class of service
  */
 static void
-log_clos_past_cat_block(const struct pqos_device_agent_info *agent,
-                        const unsigned clos)
+log_cat_register_unusable(const struct pqos_device_agent_info *agent,
+                          const unsigned clos)
 {
+        if (!iol3_cat_aligned(&agent->card)) {
+                LOG_ERROR("L3 CAT registers of Domain ID 0x%x are not "
+                          "aligned: register base %#" PRIx64
+                          " plus CAT Register Offset %#x\n",
+                          agent->rmdd.domain_id, agent->card.reg_base_addr,
+                          agent->card.cat_reg_offset);
+                return;
+        }
+
         LOG_ERROR("L3 CAT CLOS%u lies past the CAT registers of Domain ID "
                   "0x%x: at CAT Register Offset %#x a page has no room for "
                   "it\n",
@@ -888,7 +898,7 @@ mmio_l3ca_set(const unsigned l3cat_id,
                 }
 
                 if (!iol3_clos_in_block(&dev_agent->card, ca[i].class_id)) {
-                        log_clos_past_cat_block(dev_agent, ca[i].class_id);
+                        log_cat_register_unusable(dev_agent, ca[i].class_id);
                         return PQOS_RETVAL_PARAM;
                 }
 
@@ -978,7 +988,7 @@ mmio_l3ca_get(const unsigned l3cat_id,
                 }
 
                 if (!iol3_clos_in_block(&dev_agent->card, i)) {
-                        log_clos_past_cat_block(dev_agent, i);
+                        log_cat_register_unusable(dev_agent, i);
                         return PQOS_RETVAL_ERROR;
                 }
         }
@@ -1002,12 +1012,14 @@ mmio_l3ca_get(const unsigned l3cat_id,
 
 /**
  * @brief Checks that every class lies in each device domain's I/O L3 CAT page
+ *        and that the domain's CAT registers are aligned
  *
  * @param [in] erdt ERDT information
  *
  * @return Operation status
  * @retval PQOS_RETVAL_OK every register exists
- * @retval PQOS_RETVAL_ERROR a class lies past a domain's page
+ * @retval PQOS_RETVAL_ERROR a class lies past a domain's page, or the
+ *         domain's CAT registers are not aligned
  */
 static int
 cat_classes_fit(const struct pqos_erdt_info *erdt)
@@ -1027,7 +1039,7 @@ cat_classes_fit(const struct pqos_erdt_info *erdt)
                         continue;
 
                 if (!iol3_clos_in_block(&agent->card, num_clos - 1)) {
-                        log_clos_past_cat_block(agent, num_clos - 1);
+                        log_cat_register_unusable(agent, num_clos - 1);
                         return PQOS_RETVAL_ERROR;
                 }
         }
@@ -1107,7 +1119,8 @@ mmio_alloc_reset(const struct pqos_alloc_config *cfg)
                 ret = cat_classes_fit(erdt);
         if (ret != PQOS_RETVAL_OK) {
                 LOG_ERROR("Failed to reset allocation configuration: the "
-                          "ERDT's classes do not fit the register blocks\n");
+                          "ERDT's classes do not fit the register blocks, or "
+                          "their registers are not aligned\n");
                 return ret;
         }
 

@@ -81,12 +81,27 @@ mba_clos_in_block(const struct pqos_erdt_marc *marc,
 }
 
 int
+iol3_cat_aligned(const struct pqos_erdt_card *card)
+{
+        /* the mapping keeps the base address's offset within its page, and
+         * the pages of the block are multiples of the register's size, so
+         * the alignment of every register is that of the base plus the offset
+         */
+        return (card->reg_base_addr + card->cat_reg_offset) %
+                   BYTES_PER_CLOS_ENTRY ==
+               0;
+}
+
+int
 iol3_clos_in_block(const struct pqos_erdt_card *card, unsigned int clos_number)
 {
         const uint64_t offset = (uint64_t)card->cat_reg_offset +
                                 (uint64_t)clos_number * BYTES_PER_CLOS_ENTRY;
 
-        return card->reg_block_size > 0 &&
+        /* a register is accessed as a 64-bit word, so it has to be naturally
+         * aligned
+         */
+        return card->reg_block_size > 0 && iol3_cat_aligned(card) &&
                offset + BYTES_PER_CLOS_ENTRY <= PAGE_SIZE;
 }
 
@@ -753,17 +768,22 @@ get_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
                      unsigned int block_number,
                      uint64_t *value)
 {
-        uint64_t *mem;
+        uint8_t *mem;
         uint64_t size = (uint64_t)card->reg_block_size * (uint64_t)PAGE_SIZE;
 
         if (!iol3_clos_in_block(card, clos_number)) {
-                LOG_ERROR("%s: CLOS%u lies past the CAT registers of a page of "
-                          "the block\n",
-                          __func__, clos_number);
+                if (!iol3_cat_aligned(card))
+                        LOG_ERROR("%s: the CAT registers are not 8-byte "
+                                  "aligned\n",
+                                  __func__);
+                else
+                        LOG_ERROR("%s: CLOS%u lies past the CAT registers of "
+                                  "a page of the block\n",
+                                  __func__, clos_number);
                 return PQOS_RETVAL_ERROR;
         }
 
-        mem = (uint64_t *)pqos_mmap_read(card->reg_base_addr, size);
+        mem = (uint8_t *)pqos_mmap_read(card->reg_base_addr, size);
         if (mem == NULL)
                 return PQOS_RETVAL_ERROR;
 
@@ -776,7 +796,7 @@ get_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
                  card->reg_base_addr, card->reg_block_size,
                  card->cat_reg_offset, card->cat_reg_block_size);
 
-        *value = *(uint64_t *)((uint8_t *)mem + card->cat_reg_offset +
+        *value = *(uint64_t *)(mem + card->cat_reg_offset +
                                (clos_number * BYTES_PER_CLOS_ENTRY) +
                                (PAGE_SIZE * block_number));
         *value = *value >> IOL3_CBM_SHIFT;
@@ -792,17 +812,22 @@ set_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
                      uint64_t value)
 {
         uint64_t *clos_addr;
-        uint64_t *mem;
+        uint8_t *mem;
         uint64_t size = (uint64_t)card->reg_block_size * (uint64_t)PAGE_SIZE;
 
         if (!iol3_clos_in_block(card, clos_number)) {
-                LOG_ERROR("%s: CLOS%u lies past the CAT registers of a page of "
-                          "the block\n",
-                          __func__, clos_number);
+                if (!iol3_cat_aligned(card))
+                        LOG_ERROR("%s: the CAT registers are not 8-byte "
+                                  "aligned\n",
+                                  __func__);
+                else
+                        LOG_ERROR("%s: CLOS%u lies past the CAT registers of "
+                                  "a page of the block\n",
+                                  __func__, clos_number);
                 return PQOS_RETVAL_ERROR;
         }
 
-        mem = (uint64_t *)pqos_mmap_write(card->reg_base_addr, size);
+        mem = (uint8_t *)pqos_mmap_write(card->reg_base_addr, size);
         if (mem == NULL)
                 return PQOS_RETVAL_ERROR;
 
@@ -824,7 +849,7 @@ set_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
         }
 
         for (unsigned i = 0; i < card->reg_block_size; i++) {
-                clos_addr = (uint64_t *)((uint8_t *)mem + card->cat_reg_offset +
+                clos_addr = (uint64_t *)(mem + card->cat_reg_offset +
                                          (clos_number * BYTES_PER_CLOS_ENTRY) +
                                          (PAGE_SIZE * i));
                 *clos_addr = (*clos_addr & IOL3_CBM_RESET_MASK) |

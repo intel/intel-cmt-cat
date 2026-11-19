@@ -209,17 +209,34 @@ int mba_clos_in_block(const struct pqos_erdt_marc *marc,
                       unsigned int clos_number);
 
 /**
+ * @brief Whether the I/O L3 CAT registers of a CARD are naturally aligned
+ *
+ * A register is accessed as a 64-bit word, and the mapping keeps the base
+ * address's offset within its page, so the registers are aligned where the
+ * register base address plus the CAT Register Offset is a multiple of the
+ * register's size.
+ *
+ * @param [in] card CARD information
+ *
+ * @retval 1 the registers are aligned
+ * @retval 0 they are not
+ */
+PQOS_LOCAL int iol3_cat_aligned(const struct pqos_erdt_card *card);
+
+/**
  * @brief Whether a class's I/O L3 CAT register lies within a CARD block page
  *
  * The CAT registers of a page start at the CARD's CAT Register Offset and
  * hold 8 bytes per class, and every page of the block carries the same
- * registers, so the register has to lie within a page.
+ * registers, so the register has to lie within a page. The register is
+ * accessed as a 64-bit word, so the registers have to be aligned too, as
+ * iol3_cat_aligned() says.
  *
  * @param [in] card CARD information
  * @param [in] clos_number class of service
  *
- * @retval 1 the register lies within the page
- * @retval 0 it does not
+ * @retval 1 the register is aligned and lies within the page
+ * @retval 0 it is not, or the block is empty
  */
 int iol3_clos_in_block(const struct pqos_erdt_card *card,
                        unsigned int clos_number);

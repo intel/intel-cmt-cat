@@ -1124,7 +1124,8 @@ erdt_classes_fit(const struct pqos_erdt_info *erdt)
 
         /* and each has to have its register in every block the table
          * describes: a bank of an MBA block holds 64 classes, and the I/O L3
-         * CAT registers of a CARD page start at its CAT Register Offset
+         * CAT registers of a CARD page start at its CAT Register Offset, at
+         * a register base plus offset that is aligned for them
          */
         for (unsigned i = 0; i < erdt->num_cpu_agents; i++) {
                 const struct pqos_cpu_agent_info *agent = &erdt->cpu_agents[i];
@@ -1146,6 +1147,21 @@ erdt_classes_fit(const struct pqos_erdt_info *erdt)
                 if (agent->card.reg_block_size == 0 ||
                     agent->card.reg_base_addr == 0)
                         continue;
+
+                /* each register is a 64-bit word at the register base plus
+                 * the CAT Register Offset and 8 bytes a class, which an
+                 * address that is not a multiple of 8 puts out of alignment
+                 * for every class
+                 */
+                if (!iol3_cat_aligned(&agent->card)) {
+                        LOG_ERROR("ERDT register base %#" PRIx64
+                                  " plus CAT Register Offset %#x of Domain ID "
+                                  "0x%x is not a multiple of %u\n",
+                                  agent->card.reg_base_addr,
+                                  agent->card.cat_reg_offset,
+                                  agent->rmdd.domain_id, BYTES_PER_CLOS_ENTRY);
+                        return PQOS_RETVAL_ERROR;
+                }
 
                 if (!iol3_clos_in_block(&agent->card, erdt->max_clos)) {
                         LOG_ERROR("ERDT Max CLOS %u does not fit the I/O L3 "

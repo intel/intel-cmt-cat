@@ -359,8 +359,9 @@ PQOS_LOCAL unsigned erdt_num_clos(const struct pqos_erdt_info *erdt);
  * The MMIO interface programs the classes 0 through Max CLOS in the blocks
  * the MARC and CARD structures describe, so each class has to have its
  * register there: a bank of an MBA block holds 64 classes, and the I/O L3 CAT
- * registers of a CARD page start at its CAT Register Offset. A field at the
- * type's maximum describes no countable number of classes at all. The parse
+ * registers of a CARD page start at its CAT Register Offset, at a register
+ * base plus offset that is a multiple of the register's 8 bytes. A field at
+ * the type's maximum describes no countable number of classes at all. The parse
  * does not refuse such a table, as the other interfaces read it for the
  * domains alone; the MMIO interface refuses to start on it.
  *
@@ -368,7 +369,8 @@ PQOS_LOCAL unsigned erdt_num_clos(const struct pqos_erdt_info *erdt);
  *
  * @return Operation status
  * @retval PQOS_RETVAL_OK every class has its register
- * @retval PQOS_RETVAL_ERROR a class does not, or the field cannot be counted
+ * @retval PQOS_RETVAL_ERROR a class does not, the field cannot be counted, or
+ *         the I/O L3 CAT registers of a CARD are not aligned
  */
 PQOS_LOCAL int erdt_classes_fit(const struct pqos_erdt_info *erdt);
 

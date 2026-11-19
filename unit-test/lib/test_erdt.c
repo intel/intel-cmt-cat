@@ -192,7 +192,9 @@ init(struct fixture *f)
  *             block, the CARD's CAT Register Offset for I/O
  */
 static void
-init_card(struct fixture *f, const uint16_t cat_reg_offset)
+init_card_at(struct fixture *f,
+             const uint16_t cat_reg_offset,
+             const uint64_t base)
 {
         struct acpi_table_erdt *t = f->table.erdt;
         struct acpi_table_erdt_rmdd *cpu = (void *)t->erdt_sub_structures;
@@ -204,12 +206,17 @@ init_card(struct fixture *f, const uint16_t cat_reg_offset)
         card->type = ACPI_ERDT_STRUCT_CARD_TYPE;
         card->length = sizeof(*card);
         card->register_indexing_function_version = 1;
-        card->register_base_address = 0xf0003000;
+        card->register_base_address = base;
         card->register_block_size = 1;
         card->cache_allocation_register_offsets_for_io = cat_reg_offset;
         card->cache_allocation_register_block_size = 16;
         dev->length += sizeof(*card);
         t->header.header.length += sizeof(*card);
+}
+static void
+init_card(struct fixture *f, const uint16_t cat_reg_offset)
+{
+        init_card_at(f, cat_reg_offset, 0xf0003000);
 }
 static void
 expect_table(struct fixture *f)
@@ -408,6 +415,49 @@ test_a_max_clos_past_the_cat_page_does_not_fit(void **state
         init_card(&f, PAGE_SIZE - BYTES_PER_CLOS_ENTRY);
         assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_OK);
 }
+/* the registers are 64-bit words, so a register base plus CAT Register Offset
+ * that is not a multiple of their size puts every class out of alignment,
+ * however few the classes: the table parses and the MMIO interface refuses
+ * it, and says which domain, base and offset
+ */
+static void
+test_a_misaligned_cat_offset_does_not_fit(void **state __attribute__((unused)))
+{
+        const uint16_t misaligned[] = {1, 4, 9, 513, 543, 767};
+        struct fixture f;
+        char offset[32];
+
+        for (unsigned i = 0; i < DIM(misaligned); i++) {
+                init(&f);
+                init_card(&f, misaligned[i]);
+                test_log_keep_start();
+                assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_ERROR);
+                assert_int_equal(test_log_count_stop(), 1);
+                /* the message names the address and not a page overflow */
+                assert_non_null(strstr(test_log_said(), "is not a multiple "
+                                                        "of 8"));
+                assert_non_null(strstr(test_log_said(), "0xf0003000"));
+                snprintf(offset, sizeof(offset), "Offset %#x", misaligned[i]);
+                assert_non_null(strstr(test_log_said(), offset));
+                assert_non_null(strstr(test_log_said(), "Domain ID 0x9"));
+                assert_null(strstr(test_log_said(), "does not fit"));
+        }
+
+        /* the register's address is the base plus the offset, so a base that
+         * is off by one is as misaligned, and two that cancel are aligned
+         */
+        init(&f);
+        init_card_at(&f, 512, 0xf0003001);
+        assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_ERROR);
+        init(&f);
+        init_card_at(&f, 7, 0xf0003001);
+        assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_OK);
+
+        /* the firmware tables have 512 */
+        init(&f);
+        init_card(&f, 512);
+        assert_int_equal(parse_and_fit(&f, 0), PQOS_RETVAL_OK);
+}
 /* a platform without ERDT, which pqos_init() takes for a feature not there:
  * nothing is said at the default verbosity
  */
@@ -525,6 +575,7 @@ main(void)
             cmocka_unit_test(test_an_uncountable_max_clos_does_not_fit),
             cmocka_unit_test(test_a_max_clos_past_the_mba_bank_does_not_fit),
             cmocka_unit_test(test_a_max_clos_past_the_cat_page_does_not_fit),
+            cmocka_unit_test(test_a_misaligned_cat_offset_does_not_fit),
             cmocka_unit_test(test_no_table_is_said_nothing_of),
             cmocka_unit_test(test_an_unreadable_table_is_said),
             cmocka_unit_test(test_a_table_that_cannot_be_looked_up_is_said),

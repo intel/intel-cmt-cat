@@ -2151,6 +2151,169 @@ test_iol3_accessors_refuse_class_past_page(void **state __attribute__((unused)))
                          PQOS_RETVAL_ERROR);
 }
 
+/* a register is accessed as a 64-bit word, so an address that is not a
+ * multiple of its size is no register, wherever it lies in the page: the
+ * accessors refuse it before they map anything, as no mapping is queued, and
+ * say it is not aligned, not that the class lies past the page
+ */
+static void
+test_iol3_misaligned_offset_is_refused(void **state __attribute__((unused)))
+{
+        struct pqos_erdt_card card = {0};
+        uint64_t value = 0;
+        const uint16_t offsets[] = {1, 4, 9, 513, 543, 767, PAGE_SIZE - 1};
+
+        card.reg_base_addr = 0x3000;
+        card.reg_block_size = 1;
+
+        for (unsigned i = 0; i < DIM(offsets); i++) {
+                card.cat_reg_offset = offsets[i];
+
+                assert_false(iol3_clos_in_block(&card, 0));
+                test_log[0] = '\0';
+                assert_int_equal(__real_set_iol3_cbm_clos_v1(&card, 0, 0xf),
+                                 PQOS_RETVAL_ERROR);
+                /* each accessor's own message: the buffer holds the last line
+                 * only, so it is cleared before each call
+                 */
+                assert_non_null(strstr(test_log, "set_iol3_cbm_clos_v1: the "
+                                                 "CAT registers are not 8-byte "
+                                                 "aligned"));
+                assert_null(strstr(test_log, "lies past"));
+                test_log[0] = '\0';
+                assert_int_equal(
+                    __real_get_iol3_cbm_clos_v1(&card, 0, 0, &value),
+                    PQOS_RETVAL_ERROR);
+                assert_non_null(strstr(test_log, "get_iol3_cbm_clos_v1: the "
+                                                 "CAT registers are not 8-byte "
+                                                 "aligned"));
+                assert_null(strstr(test_log, "lies past"));
+                test_log[0] = '\0';
+        }
+
+        card.cat_reg_offset = 512;
+        assert_true(iol3_clos_in_block(&card, 0));
+
+        /* the alignment is that of the address, the base's offset within its
+         * page kept by the mapping: a base off by one is as misaligned
+         */
+        card.reg_base_addr = 0x3001;
+        assert_true(iol3_cat_aligned(&card) == 0);
+        assert_false(iol3_clos_in_block(&card, 0));
+        assert_int_equal(__real_get_iol3_cbm_clos_v1(&card, 0, 0, &value),
+                         PQOS_RETVAL_ERROR);
+        assert_int_equal(__real_set_iol3_cbm_clos_v1(&card, 0, 0xf),
+                         PQOS_RETVAL_ERROR);
+        card.reg_base_addr = 0x3008;
+        assert_true(iol3_clos_in_block(&card, 0));
+        card.reg_base_addr = 0x3001;
+        card.cat_reg_offset = 520;
+        assert_false(iol3_clos_in_block(&card, 0));
+        card.cat_reg_offset = 7;
+        assert_true(iol3_cat_aligned(&card) == 1);
+}
+
+/* the mapping keeps the base address's offset within its page, so with a base
+ * off by one the pointer it returns is not aligned though the register at its
+ * offset is: the accessors accept that register, where a check of the offset
+ * alone would refuse it, and read and write it whole at its own address. (That
+ * they hold the mapping as a byte pointer is not something a behavioural test
+ * can show.)
+ */
+static void
+test_iol3_accessors_use_a_register_in_an_unaligned_mapping(
+    void **state __attribute__((unused)))
+{
+        struct pqos_erdt_card card = {0};
+        uint64_t registers[PAGE_SIZE / sizeof(uint64_t)] = {0};
+        uint8_t *mapping = (uint8_t *)registers + 1;
+        uint64_t value = 0;
+
+        card.reg_base_addr = 0x3001;
+        card.reg_block_size = 1;
+        /* base + 7 is a multiple of 8: the register is registers[1] */
+        card.cat_reg_offset = 7;
+        registers[1] = 0x1234ULL << IOL3_CBM_SHIFT;
+
+        expect_value(__wrap_pqos_mmap_read, address, card.reg_base_addr);
+        expect_value(__wrap_pqos_mmap_read, size, PAGE_SIZE);
+        will_return(__wrap_pqos_mmap_read, mapping);
+        expect_value(__wrap_pqos_munmap, mem, mapping);
+        expect_value(__wrap_pqos_munmap, size, PAGE_SIZE);
+        assert_int_equal(__real_get_iol3_cbm_clos_v1(&card, 0, 0, &value),
+                         PQOS_RETVAL_OK);
+        assert_int_equal(value, 0x1234);
+
+        expect_value(__wrap_pqos_mmap_write, address, card.reg_base_addr);
+        expect_value(__wrap_pqos_mmap_write, size, PAGE_SIZE);
+        will_return(__wrap_pqos_mmap_write, mapping);
+        expect_value(__wrap_pqos_munmap, mem, mapping);
+        expect_value(__wrap_pqos_munmap, size, PAGE_SIZE);
+        assert_int_equal(__real_set_iol3_cbm_clos_v1(&card, 0, 0x55),
+                         PQOS_RETVAL_OK);
+        assert_int_equal(registers[1] >> IOL3_CBM_SHIFT, 0x55);
+        assert_int_equal(registers[0], 0);
+}
+
+/* the callers say it too: a request, a reset and a read of the classes on a
+ * domain whose registers are not aligned end before any register, naming the
+ * domain, base and offset
+ */
+static void
+test_alloc_callers_say_registers_are_not_aligned(void **state
+                                                 __attribute__((unused)))
+{
+        struct pqos_device_agent_info dev_agent = {0};
+        struct pqos_erdt_info erdt = {0};
+        struct pqos_l3ca ca = {0};
+
+        dev_agent.rmdd.domain_id = 0x10;
+        dev_agent.rmdd.num_io_l3_ways = 4;
+        dev_agent.card.reg_base_addr = 0xf0000000;
+        dev_agent.card.reg_block_size = 1;
+        dev_agent.card.cat_reg_offset = 513;
+        erdt.num_dev_agents = 1;
+        erdt.dev_agents = &dev_agent;
+        erdt.max_clos = 1;
+
+        ca.domain_id = 0x10;
+        ca.class_id = 0;
+        ca.u.ways_mask = 0xf;
+
+        will_return(__wrap__pqos_get_erdt, &erdt);
+        test_log[0] = '\0';
+        assert_int_equal(mmio_l3ca_set(0, 1, &ca), PQOS_RETVAL_PARAM);
+        assert_non_null(strstr(test_log, "not aligned"));
+        assert_non_null(strstr(test_log, "Domain ID 0x10"));
+        assert_non_null(strstr(test_log, "0xf0000000"));
+        assert_non_null(strstr(test_log, "0x201"));
+        assert_null(strstr(test_log, "lies past"));
+
+        will_return(__wrap__pqos_get_erdt, &erdt);
+        test_log[0] = '\0';
+        assert_int_equal(mmio_alloc_reset_cat(), PQOS_RETVAL_ERROR);
+        assert_non_null(strstr(test_log, "not aligned"));
+        assert_null(strstr(test_log, "lies past"));
+
+        /* no register is read: get_iol3_cbm_clos_v1() has nothing queued */
+        {
+                struct pqos_l3ca cas[2];
+                unsigned num_ca = 0;
+
+                memset(cas, 0, sizeof(cas));
+                cas[0].domain_id = 0x10;
+                cas[1].domain_id = 0x10;
+                will_return(__wrap__pqos_get_erdt, &erdt);
+                test_log[0] = '\0';
+                assert_int_equal(mmio_l3ca_get(0, DIM(cas), &num_ca, cas),
+                                 PQOS_RETVAL_ERROR);
+                assert_non_null(strstr(test_log, "not aligned"));
+                assert_non_null(strstr(test_log, "Domain ID 0x10"));
+                assert_null(strstr(test_log, "lies past"));
+                assert_int_equal(num_ca, 0);
+        }
+}
+
 static void
 test_iol3_accessor_reads_the_last_class_of_a_page(void **state
                                                   __attribute__((unused)))
@@ -2461,6 +2624,46 @@ test_alloc_reset_refuses_before_its_msr_part(void **state
         assert_non_null(strstr(test_log, "do not fit the register blocks"));
 }
 
+/* registers that are not aligned stop the whole reset as early, with the
+ * classes fitting the page, and the summary does not say only that they do
+ * not fit
+ */
+static void
+test_alloc_reset_refuses_registers_not_aligned(void **state
+                                               __attribute__((unused)))
+{
+        struct pqos_cpu_agent_info cpu_agent = {0};
+        struct pqos_device_agent_info dev_agent = {0};
+        struct pqos_erdt_info erdt = {0};
+        struct pqos_mrrm_info mrrm;
+        struct pqos_alloc_config cfg = {0};
+        int ret;
+
+        erdt.max_clos = 1;
+        erdt.num_cpu_agents = 1;
+        erdt.cpu_agents = &cpu_agent;
+        cpu_agent_init(&cpu_agent, 10);
+        cpu_agent.marc.control_window_range = 0xFF;
+        erdt.num_dev_agents = 1;
+        erdt.dev_agents = &dev_agent;
+        dev_agent.rmdd.domain_id = 0x10;
+        dev_agent.rmdd.num_io_l3_ways = 4;
+        dev_agent.card.reg_base_addr = 0xf0003000;
+        dev_agent.card.reg_block_size = 1;
+        dev_agent.card.cat_reg_offset = 513;
+
+        will_return(__wrap__pqos_get_erdt, &erdt);
+        mrrm_will_return(&mrrm, 1);
+        memset(&mba_regs, 0, sizeof(mba_regs));
+        test_log[0] = '\0';
+
+        /* neither alloc_reset() nor a register read or write is queued */
+        ret = mmio_alloc_reset(&cfg);
+
+        assert_int_equal(ret, PQOS_RETVAL_ERROR);
+        assert_non_null(strstr(test_log, "or their registers are not aligned"));
+}
+
 /* and an MBA bank that cannot hold them stops it as early, with the CAT page
  * fitting
  */
@@ -2639,6 +2842,7 @@ main(void)
             cmocka_unit_test(
                 test_alloc_reset_cat_checks_every_domain_before_writing),
             cmocka_unit_test(test_alloc_reset_refuses_before_its_msr_part),
+            cmocka_unit_test(test_alloc_reset_refuses_registers_not_aligned),
             cmocka_unit_test(
                 test_alloc_reset_refuses_class_past_bank_before_its_msr_part),
             cmocka_unit_test(
@@ -2648,6 +2852,10 @@ main(void)
             cmocka_unit_test(test_mba_accessors_refuse_class_past_bank),
             cmocka_unit_test(test_mba_accessor_writes_the_last_class_of_a_bank),
             cmocka_unit_test(test_iol3_accessors_refuse_class_past_page),
+            cmocka_unit_test(test_iol3_misaligned_offset_is_refused),
+            cmocka_unit_test(
+                test_iol3_accessors_use_a_register_in_an_unaligned_mapping),
+            cmocka_unit_test(test_alloc_callers_say_registers_are_not_aligned),
             cmocka_unit_test(test_iol3_accessor_reads_the_last_class_of_a_page),
             cmocka_unit_test(test_mba_get_rejects_count_past_bank),
             cmocka_unit_test(test_mmio_l3ca_get_rejects_class_past_page),
