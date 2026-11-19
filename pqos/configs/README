@@ -11,6 +11,8 @@ Contents
 - 2 General Settings
 - 3 Allocation Settings
 - 4 Monitoring Settings
+- 5 Settings of the long options
+- 6 Options without a setting
 
 
 ================================================================================
@@ -143,3 +145,156 @@ Description:    Selects PID/TID(s) and events to be monitored
 Syntax:         monitor-pids: <event type>:<list of pids>
 Example:
                 monitor-pids: llc:1,22,3075
+
+
+================================================================================
+5.0             Settings of the long options
+================================================================================
+
+Every long option that configures the utility has a setting of its own name,
+except those that had a setting before, which keep it under a name that may
+differ from the option's own (section 6 lists them: -m is monitor-cores:,
+--mon-dev is monitor-devs:), and the setting does what the option does: the
+option and the setting reach the same function, so a value that is accepted on
+the command line is accepted in the file, a value that is refused is refused
+with the same report, and an option that is only available through some of
+the interfaces is only available to a file that uses it through them.
+
+One exception, from the settings that were there before: the command line
+refuses a second interface option (--iface or -I), and iface: and iface-os:
+do not. In a file the last of them is the one that counts, and one in a file
+given after an interface option on the command line replaces that option,
+while an interface option after the -f is refused.
+
+A setting added here that stands for an option with no value is written by
+itself, and a value given to it is refused, as the command line refuses one.
+(The settings that were there before keep what they did: a switch among them
+ignores a value, "display: x" being "display:".) A setting added here for an
+option whose value is optional is written by itself or with its value. Of the
+settings that were there before, monitor-pids: takes a value, as section 4
+says, where -p alone selects the top-pids monitoring.
+
+A line has at most 254 characters, as it always had; a longer one is refused as
+such (it used to be cut there and its rest refused as a command), unless what
+is past the 254th character is only white space (a carriage return, trailing
+blanks), or the line is a comment (also one that starts past the 254th
+character), whose rest is ignored. A list that does not fit on a line, the
+cores 0 to 99 of --enum-hybrid-cores written out one by one for instance,
+cannot be given in a file (the range "0-99" can), and the command line has no
+such limit.
+
+Description:    Selects the monitoring reset, with an optional configuration
+Syntax:         mon-reset: [<l3iordt-on|l3iordt-off|l3iordt-any|
+                             snc-local|snc-total|snc-any>]
+Example:
+                mon-reset: snc-local
+
+Description:    Selects the uncore events and sockets to monitor
+Syntax:         mon-uncore: [<event type>:<list of sockets>]
+Example:
+                mon-uncore: all:0
+
+Description:    Displays LLC occupancy as a percentage
+                and disables IPC or LLC misses monitoring
+Syntax:         percent-llc: <no args required>
+                disable-mon-ipc: <no args required>
+                disable-mon-llc_miss: <no args required>
+
+Description:    Lists the supported allocation profiles
+Syntax:         profile-list: <no args required>
+
+Description:    Enumerates the asymmetric capabilities of the processors,
+                all of them or the ones listed. Reads CPUID only
+Syntax:         enum-hybrid-cores: [<list of cores>]
+Example:
+                enum-hybrid-cores: 0-3,8
+
+Description:    Prints the I/O RDT devices, all, or the ones listed (MSR or
+                MMIO interface). The devices are separated by ';', and
+                print-io-dev: lines add to the same list, which the command
+                line's --print-io-dev options add to as well, up to 4096
+                devices in all.
+Syntax:         print-io-devs: <no args required>
+                print-io-dev: <domain>:<bus>:<device>.<function>[;...]
+
+MMIO interface settings (the options of the same names, which need the MMIO
+interface and select it when none is named):
+
+Description:    Selects the memory regions to monitor
+Syntax:         mon-mem-regions: <list of regions>
+
+Description:    Selects the domains, the memory regions and the types of
+                bandwidth control that an allocation class applies to
+Syntax:         alloc-domain-id: <list of domains>
+                alloc-mem-regions: <region or range of regions>
+                alloc-min-bw: <no args required>
+                alloc-max-bw: <no args required>
+                alloc-opt-bw: <no args required>
+Example:
+                alloc-domain-id: 0-1
+                alloc-mem-regions: 0
+                alloc-class-set: mba:1=0x50;
+
+Description:    Prints the memory regions, the topology and the MMIO spaces
+Syntax:         print-mem-regions: <no args required>
+                print-topology: <no args required>
+                print-dump-info: <no args required>
+
+Description:    Dumps an MMIO space
+Syntax:         dump: <no args required>
+                socket: <socket>
+                dump-domain-id: <domain>
+                space: <space>
+                offset: <entries to skip>
+                length: <entries to dump>
+                width: <8|64>
+                binary: <no args required>
+                le: <no args required>
+Example:
+                dump:
+                dump-domain-id: 0
+                space: cmrc
+                length: 10
+
+Description:    Prints the RMID registers
+Syntax:         dump-rmid-regs: <no args required>
+                dump-rmid-type: <type>
+                dump-rmid-domain-ids: <list of domains>
+                dump-rmid-mem-regions: <region or range of regions>
+                dump-rmids: <list of RMIDs>
+                dump-rmid-binary: <no args required>
+                dump-rmid-upscaling: <no args required>
+
+A setting that prints and exits is held to the rule the option is: it is
+refused together with an allocation, and the report names both.
+
+
+================================================================================
+6.0             Options without a setting
+================================================================================
+
+Description:    Options that are not accepted in a file, and why
+                help:          describes the utility, does not configure it
+                version:       describes the utility, does not configure it
+                config-file:   a file cannot name another one
+
+The options that already have a setting have it under the name in this
+table, which may differ from the option's own name, and no second one (the
+settings of sections 2 to 4 are among them):
+
+        -s  show-alloc:             -e  alloc-class-set:
+        -d  display:                -a  alloc-assoc-set:
+        -D  display-verbose:        -c, --profile-set  alloc-class-select:
+        -l  log-file:               -R  reset-cat:
+        -v  verbose-mode:           -I  iface-os:
+        -V  super-verbose-mode:     --iface  iface:
+        -m  monitor-cores:          -p  monitor-pids:
+        --mon-dev  monitor-devs:    --mon-channel  monitor-channels:
+        -t  monitor-time:           -i  monitor-interval:
+        -o  monitor-file:           -u  monitor-file-type:
+        -T  monitor-top-like:
+
+and, in a build with custom RMIDs, --rmid and --rmid-channels as monitor-rmid:
+and monitor-rmid-channels:. Of these, log-file:, display:, display-verbose:,
+iface-os: and iface: are named like their options; for the others the name
+of the option, "mon-core:" for instance, is not a setting.

@@ -87,7 +87,31 @@ Processors the calling thread may not run on are left out, which is what
 "represented by the library" above means.
 .TP
 .B \-f FILE, \-\-config\-file=FILE
-load commands from selected configuration FILE
+load commands from selected configuration FILE.
+A line of the FILE is a key, followed by a colon and the value the option
+takes. A long option is a key of its own name, for example
+"dump\-domain\-id: 0" for \-\-dump\-domain\-id=0, and a key reaches the function
+that its option does. The options that had a key before keep it, under a name
+that may differ from the option's own: "show\-alloc:" (\-s), "display:" (\-d),
+"display\-verbose:" (\-D),
+"log\-file:" (\-l), "verbose\-mode:" (\-v), "super\-verbose\-mode:" (\-V),
+"alloc\-class\-set:" (\-e), "alloc\-assoc\-set:" (\-a),
+"alloc\-class\-select:" (\-c, \-\-profile\-set), "reset\-cat:" (\-R),
+"monitor\-cores:" (\-m), "monitor\-pids:" (\-p), "monitor\-devs:"
+(\-\-mon\-dev), "monitor\-channels:" (\-\-mon\-channel), "monitor\-time:" (\-t),
+"monitor\-interval:" (\-i), "monitor\-file:" (\-o), "monitor\-file\-type:" (\-u),
+"monitor\-top\-like:" (\-T), "iface\-os:" (\-I), "iface:" (\-\-iface) and, in a
+build with custom RMIDs, "monitor\-rmid:" and "monitor\-rmid\-channels:". Of these,
+"log\-file:", "display:", "display\-verbose:", "iface\-os:" and "iface:" are
+named like their options, and the others are not: for those the name of the
+option, "mon\-core:" for instance, is not a key. (Some of them, for example
+"monitor\-devs:" for \-\-mon\-dev, belong to options added after the file
+format: they were given these names.) "monitor\-pids:" takes a value, where
+\-p alone selects the top\-pids monitoring. A line has at most 254 characters: a
+longer one is refused, unless what is past the 254th is only white space or
+the line is a comment. \-\-help, \-\-version and \-\-config\-file have no key. The keys are
+described in
+https://github.com/intel/intel-cmt-cat/blob/master/pqos/configs/README
 .TP
 .B \-e CLASSDEF, \-\-alloc\-class=CLASSDEF
 define the allocation classes on all CPU sockets. CLASSDEF format is "TYPE:ID=DEFINITION;...".

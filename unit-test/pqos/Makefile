@@ -257,6 +257,21 @@ $(BIN_DIR)/test_cmdline: ./test_cmdline.c $(PQOS_OBJS)
 		-Wl,--start-group \
 		$(LDFLAGS) $(PQOS_OBJS) $< -Wl,--end-group -o $@
 
+$(BIN_DIR)/test_config_keys: ./test_config_keys.c $(PQOS_OBJS)
+	mkdir -p $(BIN_DIR)
+	$(CC) $(CFLAGS) \
+		-Wl,--wrap=puts \
+		-Wl,--wrap=printf \
+		-Wl,--wrap=fprintf \
+		-Wl,--wrap=putchar \
+		-Wl,--wrap=exit \
+		-Wl,--wrap=pqos_init \
+		-Wl,--wrap=pqos_fini \
+		-Wl,--wrap=pqos_hybrid_discover \
+		-Wl,--wrap=pqos_hybrid_free \
+		-Wl,--start-group \
+		$(LDFLAGS) $(filter-out ./obj/main.o ./obj/monitor.o ./obj/alloc.o ./obj/dump.o ./obj/dump_rmids.o ./obj/cap.o,$(PQOS_OBJS)) $< -Wl,--end-group -o $@
+
 # monitor.c is included by the test rather than linked, so its object is left out
 $(BIN_DIR)/test_monitor_top_pids: ./test_monitor_top_pids.c $(PQOS_OBJS)
 	mkdir -p $(BIN_DIR)

@@ -75,6 +75,9 @@ struct pci_dev {
 static struct pci_dev *sel_pci_dev = NULL;
 static unsigned int sel_pci_dev_count = 0;
 
+/** the most devices --print-io-dev takes: far above any platform's */
+#define MAX_SEL_PCI_DEV 4096u
+
 /**
  * @brief Print line with indentation
  *
@@ -2047,15 +2050,21 @@ parse_io_dev(char *str)
         char *vc = NULL;
 
         if (pqos_parse_pci_id(str, 0, &segment, &bdf, &vc) != 0) {
-                free(sel_pci_dev);
+                release_io_dev_selection();
                 parse_error(str, "Invalid PCI ID");
+        }
+
+        /* a configuration file can name them without end */
+        if (sel_pci_dev_count >= MAX_SEL_PCI_DEV) {
+                release_io_dev_selection();
+                parse_error(str, "Too many devices selected.");
         }
 
         sel_pci_dev_tmp = realloc(
             sel_pci_dev, (sizeof(struct pci_dev) * (sel_pci_dev_count + 1)));
 
         if (sel_pci_dev_tmp == NULL) {
-                free(sel_pci_dev);
+                release_io_dev_selection();
                 parse_error(str, "Memory reallocation failed.");
         }
 

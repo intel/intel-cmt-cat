@@ -211,7 +211,7 @@ static int sel_print_io_dev = 0;
 
 static int sel_enum_hybrid_cores = 0;
 
-static const char *sel_hybrid_core_list = NULL;
+static char *sel_hybrid_core_list = NULL;
 
 static void narrow_iface_for_reset_mon(const char *arg);
 static void narrow_iface_for_reset_alloc(const char *arg);
@@ -1117,7 +1117,215 @@ selfn_print_io_dev(const char *arg)
 }
 
 /**
+ * @brief Selects the read-only enumeration of the asymmetric capabilities
+ *
+ * @param arg the logical processors to enumerate, or NULL for all of them.
+ *            Copied: on a command line it points into argv, in a
+ *            configuration file into a buffer that is reused for the next line
+ */
+static void
+selfn_enum_hybrid_cores(const char *arg)
+{
+        sel_enum_hybrid_cores = 1;
+
+        if (arg == NULL) {
+                free(sel_hybrid_core_list);
+                sel_hybrid_core_list = NULL;
+                return;
+        }
+
+        selfn_strdup(&sel_hybrid_core_list, arg);
+}
+
+/**
+ * @brief Selects the uncore events and sockets to monitor
+ *
+ * The narrowing of the interface goes with the selection, as the events that
+ * only the OS interface provides are named in the argument.
+ *
+ * @param arg events and sockets, or NULL for the default ones
+ */
+static void
+optfn_mon_uncore(const char *arg)
+{
+        narrow_iface_for_mon_events(arg, "--mon-uncore");
+        selfn_monitor_uncore(arg);
+}
+
+/**
+ * @brief Selects LLC occupancy as a percentage
+ *
+ * @param arg not used
+ */
+static void
+optfn_percent_llc(const char *arg)
+{
+        UNUSED_ARG(arg);
+        selfn_monitor_set_llc_percent();
+}
+
+/**
+ * @brief Defines the handler of an option that only some interfaces provide
+ *
+ * The command line and the configuration file both reach these options through
+ * the function defined here, so the interface an option needs is narrowed in
+ * one place and the two cannot disagree about it.
+ */
+#define DEFINE_IFACE_OPT(name, mask, option, handler)                          \
+        static void name(const char *arg)                                      \
+        {                                                                      \
+                narrow_iface(mask, option);                                    \
+                handler(arg);                                                  \
+        }
+
+DEFINE_IFACE_OPT(optfn_mon_mem_regions,
+                 IFACE_MMIO,
+                 "--mon-mem-regions",
+                 selfn_mon_mem_regions)
+DEFINE_IFACE_OPT(optfn_print_mem_regions,
+                 IFACE_MMIO,
+                 "--print-mem-regions",
+                 selfn_print_mem_regions)
+DEFINE_IFACE_OPT(optfn_print_topology,
+                 IFACE_MMIO,
+                 "--print-topology",
+                 selfn_print_topology)
+DEFINE_IFACE_OPT(optfn_alloc_mem_regions,
+                 IFACE_MMIO,
+                 "--alloc-mem-regions",
+                 selfn_alloc_mem_regions)
+DEFINE_IFACE_OPT(optfn_alloc_opt_bw,
+                 IFACE_MMIO,
+                 "--alloc-opt-bw",
+                 selfn_alloc_opt_bw)
+DEFINE_IFACE_OPT(optfn_alloc_min_bw,
+                 IFACE_MMIO,
+                 "--alloc-min-bw",
+                 selfn_alloc_min_bw)
+DEFINE_IFACE_OPT(optfn_alloc_max_bw,
+                 IFACE_MMIO,
+                 "--alloc-max-bw",
+                 selfn_alloc_max_bw)
+DEFINE_IFACE_OPT(optfn_alloc_domain_id,
+                 IFACE_MMIO,
+                 "--alloc-domain-id",
+                 selfn_alloc_domain_id)
+DEFINE_IFACE_OPT(optfn_print_dump_info,
+                 IFACE_MMIO,
+                 "--print-dump-info",
+                 selfn_print_dump_info)
+DEFINE_IFACE_OPT(optfn_dump, IFACE_MMIO, "--dump", selfn_dump)
+DEFINE_IFACE_OPT(optfn_dump_socket, IFACE_MMIO, "--socket", selfn_dump_socket)
+DEFINE_IFACE_OPT(optfn_dump_domain_id,
+                 IFACE_MMIO,
+                 "--dump-domain-id",
+                 selfn_dump_domain_id)
+DEFINE_IFACE_OPT(optfn_dump_space, IFACE_MMIO, "--space", selfn_dump_space)
+DEFINE_IFACE_OPT(optfn_dump_width, IFACE_MMIO, "--width", selfn_dump_width)
+DEFINE_IFACE_OPT(optfn_dump_binary, IFACE_MMIO, "--binary", selfn_dump_binary)
+DEFINE_IFACE_OPT(optfn_dump_le, IFACE_MMIO, "--le", selfn_dump_le)
+DEFINE_IFACE_OPT(optfn_dump_offset, IFACE_MMIO, "--offset", selfn_dump_offset)
+DEFINE_IFACE_OPT(optfn_dump_length, IFACE_MMIO, "--length", selfn_dump_length)
+DEFINE_IFACE_OPT(optfn_dump_rmid_regs,
+                 IFACE_MMIO,
+                 "--dump-rmid-regs",
+                 selfn_dump_rmid_regs)
+DEFINE_IFACE_OPT(optfn_dump_rmids, IFACE_MMIO, "--dump-rmids", selfn_dump_rmids)
+DEFINE_IFACE_OPT(optfn_dump_rmid_domain_ids,
+                 IFACE_MMIO,
+                 "--dump-rmid-domain-ids",
+                 selfn_dump_rmid_domain_ids)
+DEFINE_IFACE_OPT(optfn_dump_rmid_mem_regions,
+                 IFACE_MMIO,
+                 "--dump-rmid-mem-regions",
+                 selfn_dump_rmid_mem_regions)
+DEFINE_IFACE_OPT(optfn_dump_rmid_type,
+                 IFACE_MMIO,
+                 "--dump-rmid-type",
+                 selfn_dump_rmid_type)
+DEFINE_IFACE_OPT(optfn_dump_rmid_binary,
+                 IFACE_MMIO,
+                 "--dump-rmid-binary",
+                 selfn_dump_rmid_binary)
+DEFINE_IFACE_OPT(optfn_dump_rmid_upscaling,
+                 IFACE_MMIO,
+                 "--dump-rmid-upscaling",
+                 selfn_dump_rmid_upscaling)
+DEFINE_IFACE_OPT(optfn_print_io_devs,
+                 IFACE_MSR | IFACE_MMIO,
+                 "--print-io-devs",
+                 selfn_print_io_devs)
+DEFINE_IFACE_OPT(optfn_print_io_dev,
+                 IFACE_MSR | IFACE_MMIO,
+                 "--print-io-dev",
+                 selfn_print_io_dev)
+
+/**
+ * @brief Reads a line of a configuration file, up to a limit
+ *
+ * Counts what it reads, not the length of a string, which a NUL byte in the
+ * line would cut short.
+ *
+ * @param [in] fp the file
+ * @param [out] cb where the line goes, NUL terminated; \a limit + 1 bytes
+ * @param [in] limit the most characters taken
+ * @param [out] full set where the limit was reached without the end of the
+ *              line, which is then still unread
+ *
+ * @return 1 for a line, 0 at the end of the file, -1 where the file could not
+ *         be read: what was read of a line before the failure is no line
+ */
+static int
+cfg_read_line(FILE *fp, char *cb, const size_t limit, int *full)
+{
+        size_t n = 0;
+        int c = 0;
+
+        memset(cb, 0, limit + 1);
+        *full = 0;
+        while (n < limit && (c = fgetc(fp)) != EOF) {
+                cb[n++] = (char)c;
+                if (c == '\n')
+                        break;
+        }
+        if (ferror(fp))
+                return -1;
+        if (n == limit && cb[n - 1] != '\n')
+                *full = 1;
+
+        return n > 0;
+}
+
+/**
+ * What a configuration file key does with the text after it
+ */
+enum cfg_value {
+        CFG_VAL,  /**< handed to the handler as written, as it always was */
+        CFG_NONE, /**< a switch: the key alone, a value is refused */
+        CFG_OPT   /**< optional: a key alone reaches the handler as NULL */
+};
+
+/**
+ * Options that are not accepted in a configuration file, with the reason
+ */
+static const struct {
+        const char *option;
+        const char *reason;
+} cfg_refused[] = {
+    {"help:", "-h/--help describes the utility and does not configure it, so "
+              "it is not accepted in a configuration file"},
+    {"version:", "--version describes the utility and does not configure it, "
+                 "so it is not accepted in a configuration file"},
+    {"config-file:", "a configuration file cannot name another one"}};
+
+/**
  * @brief Opens configuration file and parses its contents
+ *
+ * Every long option but the ones in cfg_refused is a key of its own name,
+ * except those that had a key before, which keep it under a name that may
+ * differ from the option's (monitor-cores: for --mon-core); the option's own
+ * name is not a second key for those. A key reaches the handler its option
+ * does. A line has at most 254 characters.
  *
  * @param fname Name of the file with configuration parameters
  */
@@ -1130,38 +1338,80 @@ parse_config_file(const char *fname)
         static const struct {
                 const char *option;
                 void (*fn)(const char *arg);
+                enum cfg_value value;
         } optab[] = {
             /* clang-format off */
 
-            {"show-alloc:",         selfn_show_allocation },   /**< -s */
-            {"display:",            selfn_display },           /**< -d */
-            {"display-verbose:",    selfn_display_verbose },   /**< -D */
-            {"log-file:",           selfn_log_file },          /**< -l */
-            {"verbose-mode:",       selfn_verbose_mode },      /**< -v */
-            {"super-verbose-mode:", selfn_super_verbose_mode },/**< -V */
-            {"alloc-class-set:",    selfn_allocation_class },  /**< -e */
-            {"alloc-assoc-set:",    selfn_allocation_assoc },  /**< -a */
-            {"alloc-class-select:", selfn_allocation_select }, /**< -c */
-            {"monitor-pids:",       selfn_monitor_pids },      /**< -p */
-            {"monitor-cores:",      selfn_monitor_cores },     /**< -m */
+            {"show-alloc:", selfn_show_allocation, CFG_VAL}, /**< -s */
+            {"display:", selfn_display, CFG_VAL}, /**< -d */
+            {"display-verbose:", selfn_display_verbose, CFG_VAL}, /**< -D */
+            {"log-file:", selfn_log_file, CFG_VAL}, /**< -l */
+            {"verbose-mode:", selfn_verbose_mode, CFG_VAL}, /**< -v */
+            {"super-verbose-mode:", selfn_super_verbose_mode, CFG_VAL}, /* -V */
+            {"alloc-class-set:", selfn_allocation_class, CFG_VAL}, /**< -e */
+            {"alloc-assoc-set:", selfn_allocation_assoc, CFG_VAL}, /**< -a */
+            {"alloc-class-select:", selfn_allocation_select, CFG_VAL}, /* -c */
+            {"monitor-pids:", selfn_monitor_pids, CFG_VAL}, /**< -p */
+            {"monitor-cores:", selfn_monitor_cores, CFG_VAL}, /**< -m */
 #ifdef PQOS_RMID_CUSTOM
-            {"monitor-rmid:",          selfn_monitor_rmid_cores },
-            {"monitor-rmid-channels:", selfn_monitor_rmid_channels },
+            {"monitor-rmid:", selfn_monitor_rmid_cores, CFG_VAL},
+            {"monitor-rmid-channels:", selfn_monitor_rmid_channels, CFG_VAL},
 #endif
-            {"monitor-devs:",       selfn_monitor_devs },
-            {"monitor-channels:",   selfn_monitor_channels },
-            {"monitor-time:",       selfn_monitor_time },      /**< -t */
-            {"monitor-interval:",   selfn_monitor_interval },  /**< -i */
-            {"monitor-file:",       selfn_monitor_file },      /**< -o */
-            {"monitor-file-type:",  selfn_monitor_file_type }, /**< -u */
-            {"monitor-top-like:",   selfn_monitor_top_like },  /**< -T */
-            {"reset-cat:",          selfn_reset_alloc },       /**< -R */
-            {"iface-os:",           selfn_iface_os },          /**< -I */
-            {"iface:",              selfn_iface },
+            {"monitor-devs:", selfn_monitor_devs, CFG_VAL},
+            {"monitor-channels:", selfn_monitor_channels, CFG_VAL},
+            {"monitor-time:", selfn_monitor_time, CFG_VAL}, /**< -t */
+            {"monitor-interval:", selfn_monitor_interval, CFG_VAL}, /**< -i */
+            {"monitor-file:", selfn_monitor_file, CFG_VAL}, /**< -o */
+            {"monitor-file-type:", selfn_monitor_file_type, CFG_VAL}, /**< -u */
+            {"monitor-top-like:", selfn_monitor_top_like, CFG_VAL}, /**< -T */
+            {"reset-cat:", selfn_reset_alloc, CFG_VAL}, /**< -R */
+            {"iface-os:", selfn_iface_os, CFG_VAL}, /**< -I */
+            {"iface:", selfn_iface, CFG_VAL},
+
+            /* the long options that had no key */
+            {"mon-reset:",          selfn_reset_mon,           CFG_OPT },
+            {"mon-uncore:",         optfn_mon_uncore,          CFG_OPT },
+            {"percent-llc:",        optfn_percent_llc,         CFG_NONE },
+            {"disable-mon-ipc:",    selfn_monitor_disable_ipc, CFG_NONE },
+            {"disable-mon-llc_miss:", selfn_monitor_disable_llc_miss,
+                                                               CFG_NONE },
+            {"profile-list:",       selfn_profile_list,        CFG_NONE },
+            {"enum-hybrid-cores:",  selfn_enum_hybrid_cores,   CFG_OPT },
+            {"mon-mem-regions:",    optfn_mon_mem_regions,     CFG_VAL },
+            {"print-mem-regions:",  optfn_print_mem_regions,   CFG_NONE },
+            {"print-topology:",     optfn_print_topology,      CFG_NONE },
+            {"print-io-devs:",      optfn_print_io_devs,       CFG_NONE },
+            {"print-io-dev:",       optfn_print_io_dev,        CFG_VAL },
+            {"print-dump-info:",    optfn_print_dump_info,     CFG_NONE },
+            {"alloc-mem-regions:",  optfn_alloc_mem_regions,   CFG_VAL },
+            {"alloc-opt-bw:",       optfn_alloc_opt_bw,        CFG_NONE },
+            {"alloc-min-bw:",       optfn_alloc_min_bw,        CFG_NONE },
+            {"alloc-max-bw:",       optfn_alloc_max_bw,        CFG_NONE },
+            {"alloc-domain-id:",    optfn_alloc_domain_id,     CFG_VAL },
+            {"dump:",               optfn_dump,                CFG_NONE },
+            {"socket:",             optfn_dump_socket,         CFG_VAL },
+            {"dump-domain-id:",     optfn_dump_domain_id,      CFG_VAL },
+            {"space:",              optfn_dump_space,          CFG_VAL },
+            {"offset:",             optfn_dump_offset,         CFG_VAL },
+            {"length:",             optfn_dump_length,         CFG_VAL },
+            {"width:",              optfn_dump_width,          CFG_VAL },
+            {"binary:",             optfn_dump_binary,         CFG_NONE },
+            {"le:",                 optfn_dump_le,             CFG_NONE },
+            {"dump-rmid-regs:",     optfn_dump_rmid_regs,      CFG_NONE },
+            {"dump-rmids:",         optfn_dump_rmids,          CFG_VAL },
+            {"dump-rmid-domain-ids:", optfn_dump_rmid_domain_ids,
+                                                               CFG_VAL },
+            {"dump-rmid-mem-regions:", optfn_dump_rmid_mem_regions,
+                                                               CFG_VAL },
+            {"dump-rmid-type:",     optfn_dump_rmid_type,      CFG_VAL },
+            {"dump-rmid-binary:",   optfn_dump_rmid_binary,    CFG_NONE },
+            {"dump-rmid-upscaling:", optfn_dump_rmid_upscaling,
+                                                               CFG_NONE },
             /* clang-format on */
         };
         FILE *fp = NULL;
         char cb[256];
+        int full = 0, got;
 
         fp = pqos_fopen(fname, "r");
         if (fp == NULL)
@@ -1169,9 +1419,54 @@ parse_config_file(const char *fname)
 
         memset(cb, 0, sizeof(cb));
 
-        while (fgets(cb, sizeof(cb) - 1, fp) != NULL) {
+        while ((got = cfg_read_line(fp, cb, sizeof(cb) - 2, &full)) != 0) {
                 int i, j, remain;
+
+                if (got < 0) {
+                        pqos_fclose(fp);
+                        parse_error(fname,
+                                    "cannot read the configuration file!");
+                }
                 char *cp = NULL;
+
+                /* a line that fills the buffer and goes on would be read on as
+                 * another line, and refused as a command nobody wrote. The
+                 * bytes read are counted as they come, so that a NUL byte in
+                 * the line does not hide that it did not end; the rest is read
+                 * to its end, and what is only white space (a CR, trailing
+                 * blanks), or a comment that goes on, is no command and is
+                 * let be
+                 */
+                if (full) {
+                        int next, more = 0, comment = 0;
+                        char *first = cb;
+
+                        while (isspace((unsigned char)*first))
+                                first++;
+                        /* a comment is known by its first character that is
+                         * not white space, which may be past the buffer
+                         */
+                        comment = *first == '#';
+                        while ((next = fgetc(fp)) != EOF && next != '\n') {
+                                if (isspace(next))
+                                        continue;
+                                if (!more && *first == '\0')
+                                        comment = next == '#';
+                                more = 1;
+                        }
+                        if (ferror(fp)) {
+                                pqos_fclose(fp);
+                                parse_error(fname, "cannot read the "
+                                                   "configuration file!");
+                        }
+                        if (more && !comment) {
+                                pqos_fclose(fp);
+                                parse_error(cb,
+                                            "The line is longer than the 254 "
+                                            "characters a configuration "
+                                            "file line can have!");
+                        }
+                }
 
                 for (j = 0; j < (int)sizeof(cb) - 1; j++)
                         if (!isspace(cb[j]))
@@ -1210,11 +1505,30 @@ parse_config_file(const char *fname)
                         while (isspace(cp[len]))
                                 len++; /**< skip space characters */
 
-                        optab[i].fn(cp + len);
+                        if (optab[i].value == CFG_NONE && cp[len] != '\0') {
+                                pqos_fclose(fp);
+                                parse_error(cp, "The key takes no value");
+                        }
+
+                        optab[i].fn(optab[i].value == CFG_OPT && cp[len] == '\0'
+                                        ? NULL
+                                        : cp + len);
                         break;
                 }
 
                 if (i >= (int)DIM(optab)) {
+                        unsigned r;
+
+                        for (r = 0; r < DIM(cfg_refused); r++) {
+                                size_t rlen = strlen(cfg_refused[r].option);
+
+                                if (strncasecmp(cp, cfg_refused[r].option,
+                                                rlen) == 0) {
+                                        pqos_fclose(fp);
+                                        parse_error(cp, cfg_refused[r].reason);
+                                }
+                        }
+
                         /* closed before the exit that follows, since
                          * parse_error() does not return: a configuration file
                          * the tool rejects is an ordinary user error and not a
@@ -1278,7 +1592,13 @@ static const char help_printf_long[] =
     "          display asymmetric RDT capabilities for the logical processors\n"
     "          the library enumerated, all of them or selected\n"
     "          (for example 0-3,8,10-12)\n"
-    "  -f FILE, --config-file=FILE load commands from selected file\n"
+    "  -f FILE, --config-file=FILE load commands from selected file.\n"
+    "          A line is 'KEY: VALUE'. A long option is a key of its own\n"
+    "          name, for example 'dump-domain-id: 0', except the ones\n"
+    "          pqos(8) lists, which keep the key they had, under a name\n"
+    "          that may differ from the option's (for example\n"
+    "          'monitor-cores:' for --mon-core, 'monitor-devs:' for\n"
+    "          --mon-dev). --help, --version and --config-file have no key.\n"
     "  -l FILE, --log-file=FILE    log messages into selected file\n"
     "  -e CLASSDEF, --alloc-class=CLASSDEF\n"
     "          define allocation classes.\n"
@@ -2073,14 +2393,13 @@ main(int argc, char **argv)
                         selfn_monitor_pids(optarg);
                         break;
                 case 'P':
-                        selfn_monitor_set_llc_percent();
+                        optfn_percent_llc(NULL);
                         break;
                 case 'm':
                         selfn_monitor_cores(optarg);
                         break;
                 case OPTION_MON_UNCORE:
-                        narrow_iface_for_mon_events(optarg, "--mon-uncore");
-                        selfn_monitor_uncore(optarg);
+                        optfn_mon_uncore(optarg);
                         break;
                 case 't':
                         selfn_monitor_time(optarg);
@@ -2211,8 +2530,7 @@ main(int argc, char **argv)
                         selfn_monitor_channels(optarg);
                         break;
                 case OPTION_MON_MEM_REGIONS:
-                        narrow_iface(IFACE_MMIO, "--mon-mem-regions");
-                        selfn_mon_mem_regions(optarg);
+                        optfn_mon_mem_regions(optarg);
                         break;
 #ifdef PQOS_RMID_CUSTOM
                 case OPTION_RMID:
@@ -2223,115 +2541,89 @@ main(int argc, char **argv)
                         break;
 #endif
                 case OPTION_PRINT_MEM_REGIONS:
-                        narrow_iface(IFACE_MMIO, "--print-mem-regions");
-                        selfn_print_mem_regions(NULL);
+                        optfn_print_mem_regions(NULL);
                         break;
                 case OPTION_PRINT_TOPOLOGY:
-                        narrow_iface(IFACE_MMIO, "--print-topology");
-                        selfn_print_topology(NULL);
+                        optfn_print_topology(NULL);
                         break;
                 case OPTION_ALLOC_MEM_REGIONS:
-                        narrow_iface(IFACE_MMIO, "--alloc-mem-regions");
-                        selfn_alloc_mem_regions(optarg);
+                        optfn_alloc_mem_regions(optarg);
                         break;
                 case OPTION_ALLOC_OPT_BW:
-                        narrow_iface(IFACE_MMIO, "--alloc-opt-bw");
-                        selfn_alloc_opt_bw(NULL);
+                        optfn_alloc_opt_bw(NULL);
                         break;
                 case OPTION_ALLOC_MIN_BW:
-                        narrow_iface(IFACE_MMIO, "--alloc-min-bw");
-                        selfn_alloc_min_bw(NULL);
+                        optfn_alloc_min_bw(NULL);
                         break;
                 case OPTION_ALLOC_MAX_BW:
-                        narrow_iface(IFACE_MMIO, "--alloc-max-bw");
-                        selfn_alloc_max_bw(NULL);
+                        optfn_alloc_max_bw(NULL);
                         break;
                 case OPTION_ALLOC_DOMAIN_ID:
-                        narrow_iface(IFACE_MMIO, "--alloc-domain-id");
-                        selfn_alloc_domain_id(optarg);
+                        optfn_alloc_domain_id(optarg);
                         break;
                 case OPTION_PRINT_DUMP_INFO:
-                        narrow_iface(IFACE_MMIO, "--print-dump-info");
-                        selfn_print_dump_info(NULL);
+                        optfn_print_dump_info(NULL);
                         break;
                 case OPTION_DUMP:
-                        narrow_iface(IFACE_MMIO, "--dump");
-                        selfn_dump(NULL);
+                        optfn_dump(NULL);
                         break;
                 case OPTION_DUMP_SOCKET:
-                        narrow_iface(IFACE_MMIO, "--socket");
-                        selfn_dump_socket(optarg);
+                        optfn_dump_socket(optarg);
                         break;
                 case OPTION_DUMP_DOMAIN_ID:
-                        narrow_iface(IFACE_MMIO, "--dump-domain-id");
-                        selfn_dump_domain_id(optarg);
+                        optfn_dump_domain_id(optarg);
                         break;
                 case OPTION_DUMP_SPACE:
-                        narrow_iface(IFACE_MMIO, "--space");
-                        selfn_dump_space(optarg);
+                        optfn_dump_space(optarg);
                         break;
                 case OPTION_DUMP_WIDTH:
-                        narrow_iface(IFACE_MMIO, "--width");
-                        selfn_dump_width(optarg);
+                        optfn_dump_width(optarg);
                         break;
                 case OPTION_DUMP_BINARY:
-                        narrow_iface(IFACE_MMIO, "--binary");
-                        selfn_dump_binary(NULL);
+                        optfn_dump_binary(NULL);
                         break;
                 case OPTION_DUMP_LE:
-                        narrow_iface(IFACE_MMIO, "--le");
-                        selfn_dump_le(NULL);
+                        optfn_dump_le(NULL);
                         break;
                 case OPTION_DUMP_OFFSET:
-                        narrow_iface(IFACE_MMIO, "--offset");
-                        selfn_dump_offset(optarg);
+                        optfn_dump_offset(optarg);
                         break;
                 case OPTION_DUMP_LENGTH:
-                        narrow_iface(IFACE_MMIO, "--length");
-                        selfn_dump_length(optarg);
+                        optfn_dump_length(optarg);
                         break;
                 case OPTION_DUMP_RMID_REGS:
-                        narrow_iface(IFACE_MMIO, "--dump-rmid-regs");
-                        selfn_dump_rmid_regs(NULL);
+                        optfn_dump_rmid_regs(NULL);
                         break;
                 case OPTION_DUMP_RMIDS:
-                        narrow_iface(IFACE_MMIO, "--dump-rmids");
-                        selfn_dump_rmids(optarg);
+                        optfn_dump_rmids(optarg);
                         break;
                 case OPTION_DUMP_RMID_DOMAIN_IDS:
-                        narrow_iface(IFACE_MMIO, "--dump-rmid-domain-ids");
-                        selfn_dump_rmid_domain_ids(optarg);
+                        optfn_dump_rmid_domain_ids(optarg);
                         break;
                 case OPTION_DUMP_RMID_MEM_REGIONS:
-                        narrow_iface(IFACE_MMIO, "--dump-rmid-mem-regions");
-                        selfn_dump_rmid_mem_regions(optarg);
+                        optfn_dump_rmid_mem_regions(optarg);
                         break;
                 case OPTION_DUMP_RMID_TYPE:
-                        narrow_iface(IFACE_MMIO, "--dump-rmid-type");
-                        selfn_dump_rmid_type(optarg);
+                        optfn_dump_rmid_type(optarg);
                         break;
                 case OPTION_DUMP_RMID_BINARY:
-                        narrow_iface(IFACE_MMIO, "--dump-rmid-binary");
-                        selfn_dump_rmid_binary(NULL);
+                        optfn_dump_rmid_binary(NULL);
                         break;
                 case OPTION_DUMP_RMID_UPSCALING:
-                        narrow_iface(IFACE_MMIO, "--dump-rmid-upscaling");
-                        selfn_dump_rmid_upscaling(NULL);
+                        optfn_dump_rmid_upscaling(NULL);
                         break;
                 case OPTION_PRINT_IO_DEVS:
-                        narrow_iface(IFACE_MSR | IFACE_MMIO, "--print-io-devs");
-                        selfn_print_io_devs(NULL);
+                        optfn_print_io_devs(NULL);
                         break;
                 case OPTION_PRINT_IO_DEV:
-                        narrow_iface(IFACE_MSR | IFACE_MMIO, "--print-io-dev");
-                        selfn_print_io_dev(optarg);
+                        optfn_print_io_dev(optarg);
                         break;
                 case OPTION_ENUM_HYBRID_CORES:
-                        sel_enum_hybrid_cores = 1;
-                        sel_hybrid_core_list = optarg;
-                        if (sel_hybrid_core_list == NULL && optind < argc &&
+                        /* the list may be the word after the option */
+                        if (optarg == NULL && optind < argc &&
                             argv[optind][0] != '-')
-                                sel_hybrid_core_list = argv[optind++];
+                                optarg = argv[optind++];
+                        selfn_enum_hybrid_cores(optarg);
                         break;
                 default:
                         fprintf(stderr,
@@ -2405,6 +2697,8 @@ main(int argc, char **argv)
                                ? EXIT_SUCCESS
                                : EXIT_FAILURE;
                 pqos_hybrid_free(hybrid);
+                free(sel_hybrid_core_list);
+                sel_hybrid_core_list = NULL;
                 return exit_val;
         }
 
