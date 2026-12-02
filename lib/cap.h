@@ -63,7 +63,7 @@ PQOS_LOCAL void _pqos_cap_l3cdp_change(const enum pqos_cdp_config cdp);
  *
  * @param [in] iordt L3 I/O RDT configuration
  */
-void _pqos_cap_l3iordt_change(const enum pqos_iordt_config iordt);
+PQOS_LOCAL void _pqos_cap_l3iordt_change(const enum pqos_iordt_config iordt);
 
 /**
  * @brief Modifies L2 CAT capability structure upon CDP config change
@@ -124,7 +124,7 @@ PQOS_LOCAL void _pqos_cap_mba40_refresh(void);
  *
  * @param [in] iordt L3 I/O RDT configuration
  */
-void _pqos_cap_mon_iordt_change(const enum pqos_iordt_config iordt);
+PQOS_LOCAL void _pqos_cap_mon_iordt_change(const enum pqos_iordt_config iordt);
 
 /**
  * @brief Modifies Mon SNC capability structure upon SNC config change

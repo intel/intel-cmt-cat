@@ -129,7 +129,8 @@ typedef uint64_t iol3_mbm_rmid_t;
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int get_mba_mode_v1(const struct pqos_erdt_rmdd *rmdd, uint64_t *value);
+PQOS_LOCAL int get_mba_mode_v1(const struct pqos_erdt_rmdd *rmdd,
+                               uint64_t *value);
 
 /**
  * @brief Set current MBM/MBA mode
@@ -143,7 +144,8 @@ int get_mba_mode_v1(const struct pqos_erdt_rmdd *rmdd, uint64_t *value);
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int set_mbm_mba_mode_v1(const struct pqos_erdt_rmdd *rmdd, unsigned int value);
+PQOS_LOCAL int set_mbm_mba_mode_v1(const struct pqos_erdt_rmdd *rmdd,
+                                   unsigned int value);
 
 /**
  * @brief Returns L3 cache RMID subrange n_first...n_last for a given resource
@@ -162,10 +164,10 @@ int set_mbm_mba_mode_v1(const struct pqos_erdt_rmdd *rmdd, unsigned int value);
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
 
-int get_l3_cmt_rmid_range_v1(const struct pqos_erdt_cmrc *cmrc,
-                             unsigned int rmid_first,
-                             unsigned int rmid_last,
-                             l3_cmt_rmid_t *rmids_val);
+PQOS_LOCAL int get_l3_cmt_rmid_range_v1(const struct pqos_erdt_cmrc *cmrc,
+                                        unsigned int rmid_first,
+                                        unsigned int rmid_last,
+                                        l3_cmt_rmid_t *rmids_val);
 
 /**
  * @brief Returns memory bandwidth RMID subrange n_first...n_last for a region
@@ -185,11 +187,12 @@ int get_l3_cmt_rmid_range_v1(const struct pqos_erdt_cmrc *cmrc,
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
 
-int get_l3_mbm_region_rmid_range_v1(const struct pqos_erdt_mmrc *mmrc,
-                                    int region_num,
-                                    unsigned int rmid_first,
-                                    unsigned int rmid_last,
-                                    l3_mbm_rmid_t *rmids_val);
+PQOS_LOCAL int
+get_l3_mbm_region_rmid_range_v1(const struct pqos_erdt_mmrc *mmrc,
+                                int region_num,
+                                unsigned int rmid_first,
+                                unsigned int rmid_last,
+                                l3_mbm_rmid_t *rmids_val);
 
 /**
  * @brief Whether a class's MBA register lies within the MARC's register block
@@ -206,9 +209,9 @@ int get_l3_mbm_region_rmid_range_v1(const struct pqos_erdt_mmrc *mmrc,
  * @retval 1 the register lies within the block
  * @retval 0 it does not
  */
-int mba_clos_in_block(const struct pqos_erdt_marc *marc,
-                      int region_num,
-                      unsigned int clos_number);
+PQOS_LOCAL int mba_clos_in_block(const struct pqos_erdt_marc *marc,
+                                 int region_num,
+                                 unsigned int clos_number);
 
 /**
  * @brief Whether the I/O L3 CAT registers of a CARD are naturally aligned
@@ -240,8 +243,8 @@ PQOS_LOCAL int iol3_cat_aligned(const struct pqos_erdt_card *card);
  * @retval 1 the register is aligned and lies within the page
  * @retval 0 it is not, or the block is empty
  */
-int iol3_clos_in_block(const struct pqos_erdt_card *card,
-                       unsigned int clos_number);
+PQOS_LOCAL int iol3_clos_in_block(const struct pqos_erdt_card *card,
+                                  unsigned int clos_number);
 
 /**
  * @brief The mask of every way of an I/O L3 CAT register's CBM
@@ -270,10 +273,11 @@ PQOS_LOCAL uint64_t iol3_ways_mask(unsigned int num_ways);
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int get_mba_optimal_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
-                                      int region_num,
-                                      unsigned int clos_number,
-                                      unsigned int *value);
+PQOS_LOCAL int
+get_mba_optimal_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
+                                  int region_num,
+                                  unsigned int clos_number,
+                                  unsigned int *value);
 
 /**
  * @brief Setup MBA optimal bandwidth value for a particular CLOS for a region
@@ -289,10 +293,11 @@ int get_mba_optimal_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int set_mba_optimal_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
-                                      int region_num,
-                                      unsigned int clos_number,
-                                      unsigned int value);
+PQOS_LOCAL int
+set_mba_optimal_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
+                                  int region_num,
+                                  unsigned int clos_number,
+                                  unsigned int value);
 
 /**
  * @brief Get MBA minimum bandwidth value for a particular CLOS for a region
@@ -308,10 +313,10 @@ int set_mba_optimal_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int get_mba_min_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
-                                  int region_num,
-                                  unsigned int clos_number,
-                                  unsigned int *value);
+PQOS_LOCAL int get_mba_min_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
+                                             int region_num,
+                                             unsigned int clos_number,
+                                             unsigned int *value);
 
 /**
  * @brief Setup MBA optimal bandwidth value for a particular CLOS for a region
@@ -327,10 +332,10 @@ int get_mba_min_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int set_mba_min_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
-                                  int region_num,
-                                  unsigned int clos_number,
-                                  unsigned int value);
+PQOS_LOCAL int set_mba_min_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
+                                             int region_num,
+                                             unsigned int clos_number,
+                                             unsigned int value);
 
 /**
  * @brief Get MBA maximum bandwidth value for a particular CLOS for a region
@@ -345,10 +350,10 @@ int set_mba_min_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
  * @return Operation status
  * @retval PQOS_RETVAL_OK on success
  */
-int get_mba_max_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
-                                  int region_num,
-                                  unsigned int clos_number,
-                                  unsigned int *value);
+PQOS_LOCAL int get_mba_max_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
+                                             int region_num,
+                                             unsigned int clos_number,
+                                             unsigned int *value);
 
 /**
  * @brief Setup MBA maximum bandwidth value for a particular CLOS for a region
@@ -364,10 +369,10 @@ int get_mba_max_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int set_mba_max_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
-                                  int region_num,
-                                  unsigned int clos_number,
-                                  unsigned int value);
+PQOS_LOCAL int set_mba_max_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
+                                             int region_num,
+                                             unsigned int clos_number,
+                                             unsigned int value);
 
 /**
  * @brief Returns IO L3 cache RMID subrange n_first...n_last for a given
@@ -385,10 +390,10 @@ int set_mba_max_bw_region_clos_v1(const struct pqos_erdt_marc *marc,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int get_iol3_cmt_rmid_range_v1(const struct pqos_erdt_cmrd *cmrd,
-                               unsigned int rmid_first,
-                               unsigned int rmid_last,
-                               iol3_cmt_rmid_t *rmids_val);
+PQOS_LOCAL int get_iol3_cmt_rmid_range_v1(const struct pqos_erdt_cmrd *cmrd,
+                                          unsigned int rmid_first,
+                                          unsigned int rmid_last,
+                                          iol3_cmt_rmid_t *rmids_val);
 
 /**
  * @brief Returns total IO bandwidth RMID subrange n_first...n_last for a given
@@ -406,10 +411,11 @@ int get_iol3_cmt_rmid_range_v1(const struct pqos_erdt_cmrd *cmrd,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int get_total_iol3_mbm_rmid_range_v1(const struct pqos_erdt_ibrd *ibrd,
-                                     unsigned int rmid_first,
-                                     unsigned int rmid_last,
-                                     iol3_mbm_rmid_t *rmids_val);
+PQOS_LOCAL int
+get_total_iol3_mbm_rmid_range_v1(const struct pqos_erdt_ibrd *ibrd,
+                                 unsigned int rmid_first,
+                                 unsigned int rmid_last,
+                                 iol3_mbm_rmid_t *rmids_val);
 
 /**
  * @brief Returns miss IO bandwidth RMID subrange n_first...n_last for a given
@@ -427,10 +433,11 @@ int get_total_iol3_mbm_rmid_range_v1(const struct pqos_erdt_ibrd *ibrd,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int get_miss_iol3_mbm_rmid_range_v1(const struct pqos_erdt_ibrd *ibrd,
-                                    unsigned int rmid_first,
-                                    unsigned int rmid_last,
-                                    iol3_mbm_rmid_t *rmids_val);
+PQOS_LOCAL int
+get_miss_iol3_mbm_rmid_range_v1(const struct pqos_erdt_ibrd *ibrd,
+                                unsigned int rmid_first,
+                                unsigned int rmid_last,
+                                iol3_mbm_rmid_t *rmids_val);
 
 /**
  * @brief Get cache bit mask value for a particular CLOS under a given resource
@@ -448,10 +455,10 @@ int get_miss_iol3_mbm_rmid_range_v1(const struct pqos_erdt_ibrd *ibrd,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int get_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
-                         unsigned int clos_number,
-                         unsigned int block_number,
-                         uint64_t *value);
+PQOS_LOCAL int get_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
+                                    unsigned int clos_number,
+                                    unsigned int block_number,
+                                    uint64_t *value);
 
 /**
  * @brief Set cache bit mask value for a particular CLOS under a given
@@ -471,9 +478,9 @@ int get_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
  * @retval PQOS_RETVAL_OK on success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int set_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
-                         unsigned int clos_number,
-                         uint64_t value);
+PQOS_LOCAL int set_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
+                                    unsigned int clos_number,
+                                    uint64_t value);
 
 /* Helper functions */
 
@@ -485,7 +492,7 @@ int set_iol3_cbm_clos_v1(const struct pqos_erdt_card *card,
  * @return converted value with cleared flags bits
  * @retval uint64_t
  */
-uint64_t l3_cmt_rmid_to_uint64(l3_cmt_rmid_t value);
+PQOS_LOCAL uint64_t l3_cmt_rmid_to_uint64(l3_cmt_rmid_t value);
 
 /**
  * @brief  Checks if value of type l3_cmt_rmid_t is valid by analyzing
@@ -497,7 +504,7 @@ uint64_t l3_cmt_rmid_to_uint64(l3_cmt_rmid_t value);
  * @retval 0 if 'unavailable' bit set
  * @retval 1 if 'unavailable' bit cleared
  */
-int is_available_l3_cmt_rmid(l3_cmt_rmid_t value);
+PQOS_LOCAL int is_available_l3_cmt_rmid(l3_cmt_rmid_t value);
 
 /**
  * @brief  Converts l3_mbm_rmid_t to uint64_t
@@ -507,7 +514,7 @@ int is_available_l3_cmt_rmid(l3_cmt_rmid_t value);
  * @return converted value with cleared flags bits
  * @retval uint_64t
  */
-uint64_t l3_mbm_rmid_to_uint64(l3_mbm_rmid_t value);
+PQOS_LOCAL uint64_t l3_mbm_rmid_to_uint64(l3_mbm_rmid_t value);
 
 /**
  * @brief  Checks if value of type l3_mbm_rmid_t is valid by analyzing
@@ -519,7 +526,7 @@ uint64_t l3_mbm_rmid_to_uint64(l3_mbm_rmid_t value);
  * @retval 0 if 'unavailable' bit set
  * @retval 1 if 'unavailable' bit cleared
  */
-int is_available_l3_mbm_rmid(l3_mbm_rmid_t value);
+PQOS_LOCAL int is_available_l3_mbm_rmid(l3_mbm_rmid_t value);
 
 /**
  * @brief Checks if value of type l3_mbm_rmid_t is valid by analyzing
@@ -531,7 +538,7 @@ int is_available_l3_mbm_rmid(l3_mbm_rmid_t value);
  * @retval 1 if 'overflow' bit set
  * @retval 0 if 'overflow' bit cleared
  */
-int is_overflow_l3_mbm_rmid(l3_mbm_rmid_t value);
+PQOS_LOCAL int is_overflow_l3_mbm_rmid(l3_mbm_rmid_t value);
 
 /**
  * @brief Converts iol3_cmt_rmid_t to uint64_t
@@ -541,7 +548,7 @@ int is_overflow_l3_mbm_rmid(l3_mbm_rmid_t value);
  * @return converted value with cleared flags bits
  * @retval uint_64t
  */
-uint64_t iol3_cmt_rmid_to_uint64(iol3_cmt_rmid_t value);
+PQOS_LOCAL uint64_t iol3_cmt_rmid_to_uint64(iol3_cmt_rmid_t value);
 
 /**
  * @brief  Checks if value of type iol3_cmt_rmid_t is valid by analyzing
@@ -553,7 +560,7 @@ uint64_t iol3_cmt_rmid_to_uint64(iol3_cmt_rmid_t value);
  * @retval 0 if 'unavailable' bit set
  * @retval 1 if 'unavailable' bit cleared
  */
-int is_available_iol3_cmt_rmid(iol3_cmt_rmid_t value);
+PQOS_LOCAL int is_available_iol3_cmt_rmid(iol3_cmt_rmid_t value);
 
 /**
  * @brief  Converts iol3_mbm_rmid_t to uint64_t
@@ -564,7 +571,7 @@ int is_available_iol3_cmt_rmid(iol3_cmt_rmid_t value);
  * @return converted value with cleared flags bits
  * @retval uint_64t
  */
-uint64_t iol3_mbm_rmid_to_uint64(iol3_mbm_rmid_t value);
+PQOS_LOCAL uint64_t iol3_mbm_rmid_to_uint64(iol3_mbm_rmid_t value);
 
 /**
  * @brief  Checks if value of type iol3_mbm_rmid_t is valid by analyzing
@@ -577,7 +584,7 @@ uint64_t iol3_mbm_rmid_to_uint64(iol3_mbm_rmid_t value);
  * @retval 0 if 'unavailable' bit set
  * @retval 1 if 'unavailable' bit cleared
  */
-int is_available_iol3_mbm_rmid(iol3_mbm_rmid_t value);
+PQOS_LOCAL int is_available_iol3_mbm_rmid(iol3_mbm_rmid_t value);
 
 /**
  * @brief  Checks if value of type iol3_mbm_rmid_t is valid by analyzing
@@ -590,7 +597,7 @@ int is_available_iol3_mbm_rmid(iol3_mbm_rmid_t value);
  * @retval 1 if 'overflow' bit set
  * @retval 0 if 'overflow' bit cleared
  */
-int is_overflow_iol3_mbm_rmid(iol3_mbm_rmid_t value);
+PQOS_LOCAL int is_overflow_iol3_mbm_rmid(iol3_mbm_rmid_t value);
 
 #ifdef __cplusplus
 }

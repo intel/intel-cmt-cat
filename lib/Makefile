@@ -272,6 +272,48 @@ else
 	rm -f $(LIB).so $(LIB).so.$(SO_VERSION) $(LIB).so.$(VERSION)
 endif
 
+# The shared library exports exactly the functions pqos.h declares: a header
+# declaration without PQOS_LOCAL puts a function into the ABI by accident.
+# Fails, listing them, on a symbol exported and not declared in pqos.h, and on
+# one declared and not exported. Alone, it checks the library as it stands and
+# builds nothing; with other goals it runs after them. A static build, as the
+# flag stamp records the last one, has no exports and is skipped.
+.PHONY: check-exports
+check-exports: $(if $(filter-out check-exports,$(MAKECMDGOALS)),unselected-form)
+	@so=$(LIB).so.$(VERSION); \
+	if [ ! -f $$so ]; then \
+		[ -f $(LIB).a ] && grep -q -- -fPIE $(FLAGS_STAMP) 2>/dev/null && \
+			{ echo "check-exports: a static library has no exports to check"; exit 0; }; \
+		echo "check-exports: $$so is not built"; exit 1; \
+	fi; \
+	stale=$$(find . -maxdepth 1 -name '*.[ch]' -newer $$so | head -n 1); \
+	if [ -n "$$stale" ]; then \
+		echo "check-exports: $$so is older than $${stale#./};" \
+			"rebuild the library from clean first"; \
+		exit 1; \
+	fi; \
+	{ $(CC) -w -E -P pqos.h | \
+		grep -oE '\b_?pqos_[A-Za-z0-9_]+[[:space:]]*\(' | \
+		sed 's/[[:space:]]*(//' | sed 's/^/A /'; \
+	echo "X pqos_mon_start_cores_ext"; \
+	echo "X pqos_mon_start_channels_ext"; \
+	nm -D --defined-only $$so | \
+		awk '$$3 != "" {sub(/@.*/, "", $$3); print "E " $$3}'; } | \
+	LC_ALL=C sort -u | awk ' \
+		{ seen[$$2] = seen[$$2] $$1 } \
+		END { for (n in seen) { \
+			if (seen[n] !~ /E/) { if (seen[n] !~ /X/ || seen[n] ~ /A/) miss = miss n "\n" } \
+			else if (seen[n] == "E") extra = extra n "\n"; \
+			else { ok++; if (seen[n] ~ /X/ && seen[n] !~ /A/) allowed++ } } \
+		if (ok == 0) { print "check-exports: nothing to compare"; exit 1 } \
+		if (extra != "") printf "exported but not declared in pqos.h " \
+			"(mark the declaration PQOS_LOCAL):\n%s", extra; \
+		if (miss != "") printf "declared in pqos.h but not exported:\n%s", miss; \
+		if (extra != "" || miss != "") exit 1; \
+		printf "check-exports: %d exported symbols, all declared in pqos.h", ok - allowed; \
+		if (allowed > 0) printf ", and %d allowed by the build", allowed; \
+		print "" }'
+
 install: unselected-form
 
 # Install on FreeBSD
@@ -498,7 +540,9 @@ ifneq ($(MAKECMDGOALS),style)
 ifneq ($(MAKECMDGOALS),clang-format)
 ifneq ($(MAKECMDGOALS),checkpatch)
 ifneq ($(MAKECMDGOALS),codespell)
+ifneq ($(MAKECMDGOALS),check-exports)
 -include $(DEPFILES)
+endif
 endif
 endif
 endif

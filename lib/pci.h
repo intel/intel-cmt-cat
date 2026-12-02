@@ -65,7 +65,7 @@ struct pci_dev {
  * @return Operational status
  * @retval PQOS_RETVAL_OK success
  */
-int pci_init(void);
+PQOS_LOCAL int pci_init(void);
 
 /**
  * @brief Shuts down PCI module
@@ -73,7 +73,7 @@ int pci_init(void);
  * @return Operation status
  * @retval PQOS_RETVAL_OK on success
  */
-int pci_fini(void);
+PQOS_LOCAL int pci_fini(void);
 
 /**
  * Where distributions keep the PCI ID database, pci.ids, in the order the
@@ -97,7 +97,7 @@ extern PQOS_LOCAL const char *const pci_ids_files[3];
  *
  * @return the stream of the first that opens, NULL if none does
  */
-PQOS_LOCAL FILE *pci_ids_open(const char *const *files,
+PQOS_LOCAL FILE *pci_ids_open(const char *const files[],
                               unsigned num_files,
                               const char **unusable);
 
@@ -113,7 +113,7 @@ PQOS_LOCAL FILE *pci_ids_open(const char *const *files,
  *
  * @return the stream, NULL if no place gives one
  */
-PQOS_LOCAL FILE *pci_ids_find(const char *const *files, unsigned num_files);
+PQOS_LOCAL FILE *pci_ids_find(const char *const files[], unsigned num_files);
 
 /**
  * The conversion pci_ids_read() copies the name on a line of pci.ids with:
@@ -165,7 +165,7 @@ PQOS_LOCAL void pci_parse_pci_ids(struct pqos_pci_info *info,
  *
  * @return PCI device structure
  */
-struct pci_dev *pci_dev_get(uint16_t domain, uint16_t bdf);
+PQOS_LOCAL struct pci_dev *pci_dev_get(uint16_t domain, uint16_t bdf);
 
 /**
  * @brief Get I/O devices' PCI information
@@ -218,7 +218,7 @@ PQOS_LOCAL int mmio_io_devs_get(struct pqos_pci_info *pci_info,
  *
  * @param [in] dev PCI device allocated by \a pci_dev_get
  */
-void pci_dev_release(struct pci_dev *dev);
+PQOS_LOCAL void pci_dev_release(struct pci_dev *dev);
 
 /**
  * @brief Read PCI device memory
@@ -231,7 +231,7 @@ void pci_dev_release(struct pci_dev *dev);
  * @return Operation status
  * @retval PQOS_RETVAL_OK on success
  */
-int
+PQOS_LOCAL int
 pci_read(struct pci_dev *dev, uint32_t offset, uint8_t *data, uint32_t count);
 
 /**
@@ -245,10 +245,10 @@ pci_read(struct pci_dev *dev, uint32_t offset, uint8_t *data, uint32_t count);
  * @return Operation status
  * @retval PQOS_RETVAL_OK on success
  */
-int pci_write(struct pci_dev *dev,
-              uint32_t offset,
-              const uint8_t *data,
-              uint32_t count);
+PQOS_LOCAL int pci_write(struct pci_dev *dev,
+                         uint32_t offset,
+                         const uint8_t *data,
+                         uint32_t count);
 
 /**
  * @brief Read byte from PCI memory
@@ -258,7 +258,7 @@ int pci_write(struct pci_dev *dev,
  *
  * @return Obtained value
  */
-uint8_t pci_read_byte(struct pci_dev *dev, uint32_t offset);
+PQOS_LOCAL uint8_t pci_read_byte(struct pci_dev *dev, uint32_t offset);
 
 /**
  * @brief Read word from PCI memory
@@ -268,7 +268,7 @@ uint8_t pci_read_byte(struct pci_dev *dev, uint32_t offset);
  *
  * @return Obtained value
  */
-uint16_t pci_read_word(struct pci_dev *dev, uint32_t offset);
+PQOS_LOCAL uint16_t pci_read_word(struct pci_dev *dev, uint32_t offset);
 
 /**
  * @brief Read long from PCI memory
@@ -278,7 +278,7 @@ uint16_t pci_read_word(struct pci_dev *dev, uint32_t offset);
  *
  * @return Obtained value
  */
-uint32_t pci_read_long(struct pci_dev *dev, uint32_t offset);
+PQOS_LOCAL uint32_t pci_read_long(struct pci_dev *dev, uint32_t offset);
 
 /**
  * @brief Write long to PCI memory
@@ -289,7 +289,8 @@ uint32_t pci_read_long(struct pci_dev *dev, uint32_t offset);
  *
  * @return Obtained value
  */
-void pci_write_long(struct pci_dev *dev, uint32_t offset, uint32_t value);
+PQOS_LOCAL void
+pci_write_long(struct pci_dev *dev, uint32_t offset, uint32_t value);
 
 /**
  * @brief Obtain PCI device bar address
@@ -299,7 +300,7 @@ void pci_write_long(struct pci_dev *dev, uint32_t offset, uint32_t value);
  *
  * @return BAR address
  */
-uint64_t pci_bar_get(struct pci_dev *dev, unsigned bar);
+PQOS_LOCAL uint64_t pci_bar_get(struct pci_dev *dev, unsigned bar);
 
 #ifdef __cplusplus
 }

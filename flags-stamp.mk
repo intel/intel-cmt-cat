@@ -103,7 +103,7 @@ CFLAGS=[$(CFLAGS)] LDFLAGS=[$(LDFLAGS)] LDLIBS=[$(LDLIBS)] WRAP=[$(WRAP)]
 # installed a different build from the one that was compiled. That goes for
 # flags sudo drops from the environment as well, such as an exported CC.
 FLAGS_STAMP_READERS = install uninstall clean clobber help doxy style \
-	checkpatch clang-format codespell cppcheck
+	checkpatch clang-format codespell cppcheck check-exports
 
 ifneq ($(filter-out $(FLAGS_STAMP_READERS),$(or $(MAKECMDGOALS),all)),)
 ifneq ($(FLAGS_STAMP_TEXT),$(shell cat $(FLAGS_STAMP) 2>/dev/null))

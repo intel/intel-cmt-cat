@@ -11,6 +11,9 @@ all:
 	$(MAKE) -C output
 	$(MAKE) -C pqos
 
+# the library's exports are checked with them, since a header declaration
+# without PQOS_LOCAL puts a function into its ABI
+#
 # both directories are run before the result is reported, for the reason each
 # of them runs all of its own binaries: a failure in one is not a reason to
 # stop learning what the other would have said. The target still fails if
@@ -19,6 +22,7 @@ run:
 	@failed=""; \
 	$(MAKE) -C lib run || failed="$$failed lib"; \
 	$(MAKE) -C pqos run || failed="$$failed pqos"; \
+	$(MAKE) -C $(LIB_DIR) check-exports || failed="$$failed exports"; \
 	if [ -n "$$failed" ]; then \
 		printf 'FAILED in:%s\n' "$$failed"; \
 		exit 1; \

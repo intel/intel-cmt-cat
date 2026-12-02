@@ -148,14 +148,14 @@ PQOS_LOCAL int cpuinfo_get_socket_num(const struct pqos_cpuinfo *cpu);
  *
  * @return detected cpu model
  */
-uint32_t cpuinfo_get_cpu_model(void);
+PQOS_LOCAL uint32_t cpuinfo_get_cpu_model(void);
 
 /**
  * @brief Detect cpu family
  *
  * @return detected cpu family
  */
-uint32_t cpuinfo_get_cpu_family(void);
+PQOS_LOCAL uint32_t cpuinfo_get_cpu_family(void);
 
 #ifdef __cplusplus
 }

@@ -40,7 +40,7 @@
 #include <string.h>
 
 static struct pqos_cores_domains m_cores_domains;
-uint32_t *cpu2apic;
+PQOS_LOCAL uint32_t *cpu2apic;
 
 /**
  * @brief Reads /proc/cpuinfo fills apic to cpu map for logical CPU

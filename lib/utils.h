@@ -66,9 +66,9 @@ PQOS_LOCAL int _pqos_utils_init(int interface);
  * @return Operation status
  * @retval PQOS_RETVAL_OK on success
  */
-int pqos_mon_iordt_enabled(const struct pqos_cap *cap,
-                           int *supported,
-                           int *enabled);
+PQOS_LOCAL int pqos_mon_iordt_enabled(const struct pqos_cap *cap,
+                                      int *supported,
+                                      int *enabled);
 
 /**
  * @brief Retrieves channel information from dev info structure

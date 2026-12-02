@@ -43,6 +43,7 @@ extern "C" {
 #endif
 
 #include "pqos.h"
+#include "types.h"
 
 #include <time.h>
 
@@ -202,16 +203,16 @@ struct pqos_mon_data_internal {
  * @retval PQOS_RETVAL_OK success
  * @retval PQOS_RETVAL_ERROR if error occurs
  */
-int pqos_mon_init(const struct pqos_cpuinfo *cpu,
-                  const struct pqos_cap *cap,
-                  const struct pqos_config *cfg);
+PQOS_LOCAL int pqos_mon_init(const struct pqos_cpuinfo *cpu,
+                             const struct pqos_cap *cap,
+                             const struct pqos_config *cfg);
 
 /**
  * @brief Shuts down monitoring sub-module of the library
  *
  * @return Operation status
  */
-int pqos_mon_fini(void);
+PQOS_LOCAL int pqos_mon_fini(void);
 
 /**
  * @brief Poll monitoring data from requested groups
@@ -221,7 +222,7 @@ int pqos_mon_fini(void);
  * @return Operations status
  * @retval PQOS_RETVAL_OK on success
  */
-int pqos_mon_poll_events(struct pqos_mon_data *group);
+PQOS_LOCAL int pqos_mon_poll_events(struct pqos_mon_data *group);
 
 #ifdef __cplusplus
 }
