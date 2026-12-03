@@ -24,7 +24,8 @@ Dependencies
 Virtual Environment
 ===================
 To run tests without installation of additional python packages it is possible
-to use virtual environment.
+to use virtual environment. It needs python 3.10 or later: it also holds the
+style tools, and pylint requires that version.
 
 To setup virtual environment:
 	make setup
